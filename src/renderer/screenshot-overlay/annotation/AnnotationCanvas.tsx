@@ -19,6 +19,7 @@
  */
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -275,7 +276,7 @@ function drawShape(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  let a = stroke.start;
+  const a = stroke.start;
   let b = stroke.current;
 
   if (stroke.tool === 'freedraw') {
@@ -363,17 +364,20 @@ export const AnnotationCanvas = forwardRef<AnnotationCanvasHandle, AnnotationCan
     const textEditRef = useRef<TextEditorState | null>(null);
     const [textEditor, setTextEditor] = useState<TextEditorState | null>(null);
 
-    // Imperative methods use a ref so they never read stale prop closures.
+    // Imperative methods use refs so they never read stale prop closures.
+    // Keep them in sync in an effect (React's lint forbids ref writes during render).
     const propsRef = useRef({ width, height, sourceWidth, sourceHeight });
-    propsRef.current = { width, height, sourceWidth, sourceHeight };
     const toolRef = useRef(tool);
-    toolRef.current = tool;
     const colorRef = useRef(color);
-    colorRef.current = color;
     const disabledRef = useRef(disabled);
-    disabledRef.current = disabled;
     const clipRef = useRef(clipRect);
-    clipRef.current = clipRect;
+    useEffect(() => {
+      propsRef.current = { width, height, sourceWidth, sourceHeight };
+      toolRef.current = tool;
+      colorRef.current = color;
+      disabledRef.current = disabled;
+      clipRef.current = clipRect;
+    }, [width, height, sourceWidth, sourceHeight, tool, color, disabled, clipRect]);
 
     const getCtx = (): CanvasRenderingContext2D | null =>
       canvasRef.current?.getContext('2d', { willReadFrequently: true }) ?? null;

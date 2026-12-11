@@ -197,50 +197,33 @@ export function TaskAdvancedConfigEditor(props: Props) {
   // managed provider share a RuntimeType but not model/permission vocabularies,
   // so returning to an Agent with the other source must still scrub stale
   // per-runtime fields.
-  const setRuntime = useCallback(
-    (choice: RuntimeOption | undefined) => {
-      const next = choice === 'managed-codex' ? 'codex' : choice;
-      const nextEffective = next ?? agentRuntime;
-      const source = choice === 'managed-codex' ? 'managed-provider' : undefined;
-      const nextIdentity = resolveRuntimeModelCatalogIdentity(next, { source }, agentRuntimeCatalogIdentity);
-      setRuntimeRaw(next);
-      const changed = nextIdentity.runtime !== effectiveRuntime || nextIdentity.source !== effectiveRuntimeSource;
-      if (!changed) {
-        // Follow and explicit managed selections can share an effective identity but differ in storage.
-        if (runtime !== next) setRuntimeConfig(next ? { ...runtimeConfig, source } : clearRuntimeModelOverride({ ...runtimeConfig, source: undefined }));
-        return;
-      }
-      // Task-level permissionMode (independent of runtimeConfig).
-      if (permissionMode !== undefined) setPermissionMode(undefined);
+  // React Compiler memoizes this automatically; a manual useCallback here is
+  // rejected by `react-hooks/preserve-manual-memoization` (the compiler would
+  // drop it, leaving the dependency array misleading).
+  const setRuntime = (choice: RuntimeOption | undefined): void => {
+    const next = choice === 'managed-codex' ? 'codex' : choice;
+    const nextEffective = next ?? agentRuntime;
+    const source = choice === 'managed-codex' ? 'managed-provider' : undefined;
+    const nextIdentity = resolveRuntimeModelCatalogIdentity(next, { source }, agentRuntimeCatalogIdentity);
+    setRuntimeRaw(next);
+    const changed = nextIdentity.runtime !== effectiveRuntime || nextIdentity.source !== effectiveRuntimeSource;
+    if (!changed) {
+      // Follow and explicit managed selections can share an effective identity but differ in storage.
+      if (runtime !== next) setRuntimeConfig(next ? { ...runtimeConfig, source } : clearRuntimeModelOverride({ ...runtimeConfig, source: undefined }));
+      return;
+    }
+    // Task-level permissionMode (independent of runtimeConfig).
+    if (permissionMode !== undefined) setPermissionMode(undefined);
 
-      setRuntimeConfig(buildRuntimeChangePatch(runtimeConfig, nextEffective, source).runtimeConfig);
+    setRuntimeConfig(buildRuntimeChangePatch(runtimeConfig, nextEffective, source).runtimeConfig);
 
-      // Product provider/model/MCP fields remain valid for Builtin and DSH.
-      if (nextEffective !== 'builtin' && nextEffective !== 'dsh') {
-        if (providerId !== undefined) setProviderId(undefined);
-        if (model !== undefined) setModel(undefined);
-        if (nextIdentity.source !== 'managed-provider' && mcpEnabledServers !== undefined) setMcpEnabledServers(undefined);
-      }
-    },
-    [
-      setRuntimeRaw,
-      setProviderId,
-      setModel,
-      setPermissionMode,
-      setMcpEnabledServers,
-      setRuntimeConfig,
-      providerId,
-      model,
-      permissionMode,
-      mcpEnabledServers,
-      runtimeConfig,
-      runtime,
-      agentRuntime,
-      effectiveRuntime,
-      effectiveRuntimeSource,
-      agentRuntimeCatalogIdentity,
-    ],
-  );
+    // Product provider/model/MCP fields remain valid for Builtin and DSH.
+    if (nextEffective !== 'builtin' && nextEffective !== 'dsh') {
+      if (providerId !== undefined) setProviderId(undefined);
+      if (model !== undefined) setModel(undefined);
+      if (nextIdentity.source !== 'managed-provider' && mcpEnabledServers !== undefined) setMcpEnabledServers(undefined);
+    }
+  };
 
   // Workspace project — used to resolve provider/model fallback when the
   // Agent's `model` is unset, and to derive the display name for hint copy.

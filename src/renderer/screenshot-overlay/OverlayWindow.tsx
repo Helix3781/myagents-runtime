@@ -86,11 +86,12 @@ export default function OverlayWindow() {
   const [tool, setTool] = useState<AnnotationTool | null>(null);
   const [color, setColor] = useState<string>(DEFAULT_ANNOTATION_COLOR);
   const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
   const annotationRef = useRef<AnnotationCanvasHandle>(null);
   const annotationReadyRef = useRef(false);
   const frameRef = useRef<ScreenshotFrame | null>(frame);
-  frameRef.current = frame;
+  useEffect(() => {
+    frameRef.current = frame;
+  }, [frame]);
   const frameSrc = frame ? convertFileSrc(frame.path) : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -596,7 +597,6 @@ export default function OverlayWindow() {
             tool={tool}
             color={color}
             canUndo={canUndo}
-            canRedo={canRedo}
             onToolChange={(next) => {
               setTool(next);
               syncHistory();
@@ -604,9 +604,6 @@ export default function OverlayWindow() {
             onColorChange={setColor}
             onUndo={() => {
               if (annotationRef.current?.undo()) syncHistory();
-            }}
-            onRedo={() => {
-              if (annotationRef.current?.redo()) syncHistory();
             }}
             onCancel={cancel}
             onConfirm={confirm}
