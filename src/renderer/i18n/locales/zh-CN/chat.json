@@ -1,7 +1,8 @@
 {
   "retryOlderPage": "重新加载更早的消息",
   "screenshot": {
-    "overlayHint": "拖动选择区域 · Enter 确认 · Esc 取消",
+    "overlayHint": "拖动选择区域 · ✎ 标注 / ✓ 直接确定 · Esc 取消",
+    "editHint": "选择工具标注 · Enter 完成 · Ctrl+Z 撤销 · Esc 取消",
     "tooSmall": "选区太小，请重新拖拽",
     "failed": "截图失败",
     "limitReached": "图片附件已达上限"

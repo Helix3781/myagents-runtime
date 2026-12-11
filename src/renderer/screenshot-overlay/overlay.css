@@ -267,3 +267,33 @@ html.screenshot-overlay #root {
 .so-action--confirm:focus-visible {
   background: #4c94ff;
 }
+
+/* Annotation editor layer — canvas paints the frame + all marks. */
+.so-annotation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+/* Keep the selection outline above the annotation canvas while editing. */
+.so-root[data-phase='editing'] .so-selection {
+  z-index: 5;
+  pointer-events: none;
+}
+
+.so-action--neutral {
+  border-color: #8b949e;
+  background: rgba(48, 54, 61, 0.92);
+}
+
+.so-action--neutral:hover,
+.so-action--neutral:focus-visible {
+  background: rgba(70, 78, 88, 0.95);
+}
+
+/* Host for the floating WorkBuddy-style annotation toolbar. */
+.an-toolbar-host {
+  position: absolute;
+  z-index: 8;
+  pointer-events: auto;
+}

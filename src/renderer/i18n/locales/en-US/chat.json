@@ -1,7 +1,8 @@
 {
   "retryOlderPage": "Retry loading older messages",
   "screenshot": {
-    "overlayHint": "Drag to select · Enter to confirm · Esc to cancel",
+    "overlayHint": "Drag to select · ✎ annotate / ✓ confirm · Esc cancel",
+    "editHint": "Pick a tool to annotate · Enter done · Ctrl+Z undo · Esc cancel",
     "tooSmall": "Selection too small — drag again",
     "failed": "Screenshot failed",
     "limitReached": "Image attachment limit reached"

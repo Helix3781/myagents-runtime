@@ -1,0 +1,214 @@
+/* WorkBuddy desktop screenshot-editor annotation toolbar.
+   All classes are `an-` prefixed so they never collide with the overlay's
+   `so-` styles. The parent overlay positions this capsule below the selection. */
+
+.an-toolbar {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(30, 30, 30, 0.92);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.36);
+  color: #ffffff;
+  font-family: inherit;
+  line-height: 1;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.an-btn {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.an-btn:hover:not(:disabled),
+.an-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.an-btn:focus-visible {
+  outline: 2px solid #79c0ff;
+  outline-offset: 1px;
+}
+
+.an-btn[data-tool-active='true'] {
+  background: #2f80ed;
+  color: #ffffff;
+}
+
+.an-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+  pointer-events: none;
+}
+
+.an-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* WorkBuddy uses a delayed custom tooltip, not the native `title` attribute. */
+.an-btn::after,
+.an-swatch::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(18, 18, 18, 0.96);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease 0.2s, visibility 0s linear 0.2s;
+}
+
+.an-btn:hover:not(:disabled)::after,
+.an-btn:focus-visible::after,
+.an-swatch:hover:not(:disabled)::after,
+.an-swatch:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Colour picker -------------------------------------------------------- */
+
+.an-color-group {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.an-btn--color {
+  gap: 3px;
+}
+
+.an-color-swatch {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.an-color-caret {
+  display: block;
+  width: 10px;
+  height: 10px;
+  opacity: 0.75;
+}
+
+.an-palette {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(30, 30, 30, 0.96);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  z-index: 3;
+}
+
+.an-swatch {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.an-swatch:hover:not(:disabled),
+.an-swatch:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+.an-swatch:focus-visible {
+  outline: 2px solid #79c0ff;
+  outline-offset: 1px;
+}
+
+.an-swatch:disabled {
+  opacity: 0.38;
+  cursor: default;
+  pointer-events: none;
+}
+
+.an-swatch__dot {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.an-swatch[aria-checked='true'] .an-swatch__dot,
+.an-swatch:hover:not(:disabled) .an-swatch__dot {
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.an-swatch[aria-checked='true'] {
+  font-weight: 500;
+}
+
+/* Actions -------------------------------------------------------------- */
+
+.an-divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 12px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.an-btn--confirm {
+  background: #2f80ed;
+  color: #ffffff;
+}
+
+.an-btn--confirm:hover:not(:disabled),
+.an-btn--confirm:focus-visible {
+  background: #4c94ff;
+}
+
+@media (forced-colors: active) {
+  .an-btn[data-tool-active='true'] {
+    outline: 2px solid Highlight;
+  }
+}

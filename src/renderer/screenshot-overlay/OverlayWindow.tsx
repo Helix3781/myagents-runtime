@@ -20,18 +20,29 @@ import {
   toImageSize,
   type Point,
   type Rect,
-  type ScreenshotCropResult,
   type ScreenshotFrame,
   type Size,
 } from './selectionMath';
+import {
+  AnnotationCanvas,
+  type AnnotationCanvasHandle,
+} from './annotation/AnnotationCanvas';
+import {
+  AnnotationToolbar,
+} from './annotation/AnnotationToolbar';
+import {
+  DEFAULT_ANNOTATION_COLOR,
+  type AnnotationTool,
+} from './annotation/types';
 import './overlay.css';
+import './annotation/annotation.css';
 
 /** Contract with the chat composer (listener lives in `SimpleChatInput`). */
 const CAPTURED_EVENT = 'screenshot:captured';
 /** The screenshot is delivered to the main window, not this overlay. */
 const TARGET_WINDOW = 'main';
 
-type Phase = 'idle' | 'dragging' | 'selected';
+type Phase = 'idle' | 'dragging' | 'selected' | 'editing';
 type Notice = 'tooSmall' | 'failed' | null;
 
 // Module scope = before React's first paint for this window, so the document
@@ -70,6 +81,17 @@ export default function OverlayWindow() {
   const [selection, setSelection] = useState<Rect | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [notice, setNotice] = useState<Notice>(null);
+
+  // ── Annotation editor (WorkBuddy-style toolbar) ──────────────────────
+  const [tool, setTool] = useState<AnnotationTool | null>(null);
+  const [color, setColor] = useState<string>(DEFAULT_ANNOTATION_COLOR);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const annotationRef = useRef<AnnotationCanvasHandle>(null);
+  const annotationReadyRef = useRef(false);
+  const frameRef = useRef<ScreenshotFrame | null>(frame);
+  frameRef.current = frame;
+  const frameSrc = frame ? convertFileSrc(frame.path) : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -172,6 +194,46 @@ export default function OverlayWindow() {
     })();
   }, [closeSelf]);
 
+  /** Enter the WorkBuddy-style annotation editor for the current selection. */
+  const enterEditing = useCallback((): void => {
+    if (busyRef.current || frameError) return;
+    const rect = selectionRef.current;
+    if (!isUsableSelection(rect)) {
+      setNotice('tooSmall');
+      return;
+    }
+    setNotice(null);
+    setTool(null);
+    setColor(DEFAULT_ANNOTATION_COLOR);
+    applySelection(rect, 'editing');
+  }, [applySelection, frameError]);
+
+  /** Update undo/redo availability from the annotation engine. */
+  const syncHistory = useCallback((): void => {
+    const handle = annotationRef.current;
+    if (!handle) return;
+    setCanUndo(handle.hasAnnotations());
+  }, []);
+
+  // Load the full-screen frame into the annotation canvas when editing opens.
+  useEffect(() => {
+    if (phase !== 'editing' || !frame || !frameSrc) return;
+    let cancelled = false;
+    annotationReadyRef.current = false;
+    void annotationRef.current
+      ?.loadBackground(frameSrc, frame.width, frame.height)
+      .then(() => {
+        if (!cancelled) {
+          annotationReadyRef.current = true;
+          syncHistory();
+        }
+      })
+      .catch((error: unknown) => warn('annotation background failed to load', error));
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, frame, frameSrc, syncHistory]);
+
   const confirm = useCallback((): void => {
     if (busyRef.current) return;
     const rect = selectionRef.current;
@@ -185,18 +247,41 @@ export default function OverlayWindow() {
     setNotice(null);
     void (async () => {
       try {
-        const cropped = await invoke<ScreenshotCropResult>('cmd_screenshot_crop', {
-          x: target.x,
-          y: target.y,
-          width: target.width,
-          height: target.height,
-          viewportWidth: viewportNow.width,
-          viewportHeight: viewportNow.height,
-        });
+        let dataUrl: string;
+        let outWidth: number;
+        let outHeight: number;
+        if (phaseRef.current === 'editing' && annotationReadyRef.current && annotationRef.current) {
+          // Annotations are already baked into the canvas pixels — export the
+          // composited selection directly, bypassing Rust's plain crop.
+          const composed = annotationRef.current.exportSelection(target);
+          const exportScale = frameRef.current
+            ? frameScale(frameRef.current, readViewport())
+            : { x: 1, y: 1 };
+          dataUrl = composed;
+          outWidth = Math.round(target.width * exportScale.x);
+          outHeight = Math.round(target.height * exportScale.y);
+          // Frontend exported the PNG itself; tell Rust to drop its temp file.
+          await invoke('cmd_screenshot_cancel');
+        } else {
+          const cropped = await invoke<{ dataUrl: string; width: number; height: number }>(
+            'cmd_screenshot_crop',
+            {
+              x: target.x,
+              y: target.y,
+              width: target.width,
+              height: target.height,
+              viewportWidth: viewportNow.width,
+              viewportHeight: viewportNow.height,
+            },
+          );
+          dataUrl = cropped.dataUrl;
+          outWidth = cropped.width;
+          outHeight = cropped.height;
+        }
         await emitTo(TARGET_WINDOW, CAPTURED_EVENT, {
-          dataUrl: cropped.dataUrl,
-          width: cropped.width,
-          height: cropped.height,
+          dataUrl,
+          width: outWidth,
+          height: outHeight,
         });
         await closeSelf();
       } catch (error: unknown) {
@@ -207,32 +292,61 @@ export default function OverlayWindow() {
     })();
   }, [closeSelf]);
 
-  // ── Keyboard: Enter confirms, Esc cancels (capture phase = wins over any
-  // composer shortcut that might also be listening in the parent window). ──
+  // ── Keyboard (capture phase = wins over any composer shortcut). ──────
+  // selected: Enter → open the annotation editor. editing: Enter → confirm,
+  // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Delete → undo last mark.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        event.stopPropagation();
-        // Mid-drag Enter is ambiguous — let the user release the button first.
-        if (phaseRef.current === 'dragging') return;
-        confirm();
-        return;
-      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         cancel();
+        return;
+      }
+      if (phaseRef.current === 'dragging') return;
+      const mod = event.ctrlKey || event.metaKey;
+      if (phaseRef.current === 'editing') {
+        if (mod && event.key.toLowerCase() === 'z' && !event.shiftKey) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (annotationRef.current?.undo()) syncHistory();
+          return;
+        }
+        if ((mod && event.key.toLowerCase() === 'z' && event.shiftKey) ||
+            (mod && event.key.toLowerCase() === 'y')) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (annotationRef.current?.redo()) syncHistory();
+          return;
+        }
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (annotationRef.current?.undo()) syncHistory();
+          return;
+        }
+        if (event.key === 'Enter' && !mod) {
+          event.preventDefault();
+          event.stopPropagation();
+          confirm();
+          return;
+        }
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        enterEditing();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [cancel, confirm]);
+  }, [cancel, confirm, enterEditing, syncHistory]);
 
   // ── Pointer drag ─────────────────────────────────────────────────────
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>): void => {
-      if (busyRef.current || frameError || event.button !== 0) return; // right button → contextmenu
+      if (busyRef.current || frameError || phaseRef.current === 'editing' || event.button !== 0) return;
       event.preventDefault();
       // A click is also a focus request: the next keydown lands on this
       // window even if something else stole focus a moment ago.
@@ -331,7 +445,7 @@ export default function OverlayWindow() {
 
   // Buttons live inside .so-root: without this their press would start a new
   // drag (and pointer capture would eat the click).
-  const stopActionPointer = useCallback((event: ReactPointerEvent<HTMLButtonElement>): void => {
+  const stopActionPointer = useCallback((event: ReactPointerEvent<HTMLElement>): void => {
     // No preventDefault(): that would suppress the button's click event.
     event.stopPropagation();
   }, []);
@@ -340,7 +454,6 @@ export default function OverlayWindow() {
   const showSelection = selection !== null && !frameError;
   const imageSize = selection ? toImageSize(selection, scale) : null;
   const labelAbove = showSelection && selection.y >= 26;
-  const frameSrc = frame ? convertFileSrc(frame.path) : null;
 
   return (
     <div
@@ -361,6 +474,7 @@ export default function OverlayWindow() {
           src={frameSrc}
           alt=""
           draggable={false}
+          style={phase === 'editing' ? { visibility: 'hidden' } : undefined}
           onLoad={() => setFrameError(false)}
           onError={() => {
             warn(`frame image failed to load: ${frameSrc}`, frameSrc);
@@ -375,6 +489,22 @@ export default function OverlayWindow() {
         <div className="so-error" role="alert">
           <span className="so-error__title">{t('screenshot.failed')}</span>
           <span className="so-error__sub">Esc</span>
+        </div>
+      ) : null}
+
+      {phase === 'editing' && frame && selection ? (
+        <div className="so-annotation-layer">
+          <AnnotationCanvas
+            ref={annotationRef}
+            tool={tool}
+            color={color}
+            width={viewport.width}
+            height={viewport.height}
+            sourceWidth={frame.width}
+            sourceHeight={frame.height}
+            clipRect={selection}
+            disabled={busyRef.current}
+          />
         </div>
       ) : null}
 
@@ -425,8 +555,20 @@ export default function OverlayWindow() {
           </button>
           <button
             type="button"
+            className="so-action so-action--neutral"
+            aria-label="编辑标注"
+            onPointerDown={stopActionPointer}
+            onPointerUp={stopActionPointer}
+            onPointerCancel={stopActionPointer}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={enterEditing}
+          >
+            ✎
+          </button>
+          <button
+            type="button"
             className="so-action so-action--confirm"
-            aria-label="Confirm selection (Enter)"
+            aria-label="直接确定 (Enter)"
             title="Enter"
             onPointerDown={stopActionPointer}
             onPointerUp={stopActionPointer}
@@ -439,7 +581,43 @@ export default function OverlayWindow() {
         </div>
       ) : null}
 
-      <div className="so-hint-bar">{t('screenshot.overlayHint')}</div>
+      {phase === 'editing' && selection ? (
+        <div
+          className="an-toolbar-host"
+          style={{
+            left: `${Math.max(8, Math.min(selection.x, viewport.width - 420))}px`,
+            top: `${selection.y + selection.height + 12 < viewport.height - 56
+              ? selection.y + selection.height + 12
+              : Math.max(8, selection.y - 56)}px`,
+          }}
+          onPointerDown={stopActionPointer}
+        >
+          <AnnotationToolbar
+            tool={tool}
+            color={color}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onToolChange={(next) => {
+              setTool(next);
+              syncHistory();
+            }}
+            onColorChange={setColor}
+            onUndo={() => {
+              if (annotationRef.current?.undo()) syncHistory();
+            }}
+            onRedo={() => {
+              if (annotationRef.current?.redo()) syncHistory();
+            }}
+            onCancel={cancel}
+            onConfirm={confirm}
+            disabled={busyRef.current}
+          />
+        </div>
+      ) : null}
+
+      <div className="so-hint-bar">
+        {phase === 'editing' ? t('screenshot.editHint') : t('screenshot.overlayHint')}
+      </div>
 
       {notice ? (
         <div className="so-notice">
