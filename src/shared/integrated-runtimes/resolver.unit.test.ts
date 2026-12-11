@@ -27,6 +27,7 @@ function readiness(
       "claude-code": { state: "ready", implementationVersion: "1.0.0" },
       codex: { state: "ready", implementationVersion: "2.0.0" },
       workbuddy: { state: "ready", implementationVersion: "1.0.0" },
+      codebuddy: { state: "ready", implementationVersion: "1.0.0" },
     },
     managedCodex: { state: "ready" },
     platformTarget: "darwin-arm64",

@@ -85,7 +85,9 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
   ), [currentRuntime, usesManagedCodexProvider]);
   const usesSystemCli = !usesProductConfiguration && !usesManagedCodexProvider;
   const isAntigravity = currentRuntime === 'antigravity';
-  const systemModelRuntime = usesSystemCli && (currentRuntime === 'codex' || isAntigravity) ? currentRuntime : undefined;
+  /** Codex app-server protocol runtimes (Codex CLI itself plus its CLI shells). */
+  const isCodexProtocol = currentRuntime === 'codex' || currentRuntime === 'codebuddy';
+  const systemModelRuntime = usesSystemCli && (isCodexProtocol || isAntigravity) ? currentRuntime : undefined;
   const usesNativeModelSettings = usesManagedCodexProvider || systemModelRuntime !== undefined;
   const systemCatalog = useRuntimeModelCatalog(systemModelRuntime,
     openPopup === 'model' || openPopup === 'effort', 'system-cli',
@@ -210,12 +212,12 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
 
   const handlePermissionSelect = useCallback((mode: string) => {
     if (mode === ANTIGRAVITY_FULL_ACCESS) toast.warning(tChat('input.antigravityAutonomyWarning'), 5000);
-    const patch = (currentRuntime === 'codex' || isAntigravity)
+    const patch = (isCodexProtocol || isAntigravity)
       ? { runtimeConfigPatch: { preference, fields: { permissionMode: mode } } }
       : { permissionMode: mode as AgentConfig['permissionMode'] };
     void saveAgentConfig(patch).catch(() => toast.warning(tChat('shell.toasts.configPartiallySaved')));
     setOpenPopup(null);
-  }, [currentRuntime, isAntigravity, preference, saveAgentConfig, toast, tChat]);
+  }, [isCodexProtocol, isAntigravity, preference, saveAgentConfig, toast, tChat]);
 
   const handleNativeModelSelect = useCallback((model?: string) => {
     void saveAgentConfig({ runtimeConfigPatch: { preference, fields: { model }, modelCatalog: nativeModels } })
@@ -300,12 +302,12 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
 
   const effectivePermissionMode = usesManagedCodexProvider
     ? managedCodexAgentPermission(agent) ?? getDefaultRuntimePermissionMode('codex')
-    : currentRuntime === 'codex' || isAntigravity
+    : isCodexProtocol || isAntigravity
       ? projectPermissionModeForRuntime(agentRuntimeConfig?.permissionMode, currentRuntime)
         ?? getDefaultRuntimePermissionMode(currentRuntime)
       : agent?.permissionMode ?? project?.permissionMode;
   const permissionTextKey = isAntigravity ? 'antigravityPermissionModes' : 'permissionModes';
-  const permissionModeChoices = currentRuntime === 'dsh' || currentRuntime === 'codex' || isAntigravity
+  const permissionModeChoices = currentRuntime === 'dsh' || isCodexProtocol || isAntigravity
     ? getRuntimePermissionModes(currentRuntime).map(mode => ({
         ...mode,
         label: tChat(`input.${permissionTextKey}.${mode.value}.label`, { defaultValue: mode.label }),
@@ -313,7 +315,7 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
       }))
     : PERMISSION_MODES.map(mode => permissionText(mode.value, t));
   const permissionMode = permissionModeChoices.find(mode => mode.value === effectivePermissionMode)
-    ?? (currentRuntime === 'codex' && effectivePermissionMode === 'suggest'
+    ?? (isCodexProtocol && effectivePermissionMode === 'suggest'
       ? { value: 'suggest', label: tChat('input.permissionModes.suggest.label'), icon: '🔍' }
       : permissionModeChoices[0]!);
 
@@ -397,6 +399,7 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
           {usesSystemCli && (() => {
             const runtimeLabel = currentRuntime === 'antigravity' ? 'Antigravity CLI' : currentRuntime === 'claude-code' ? 'Claude Code'
               : currentRuntime === 'codex' ? 'Codex'
+              : currentRuntime === 'codebuddy' ? 'CodeBuddy'
               : currentRuntime;
             return (
               <p className="rounded-lg bg-[var(--accent-warm-subtle)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink-muted)]">
@@ -565,7 +568,7 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
       </div>
       )}
 
-      {(usesProductConfiguration || currentRuntime === 'codex' || isAntigravity) && (
+      {(usesProductConfiguration || isCodexProtocol || isAntigravity) && (
         <WorkspacePermissionField value={permissionMode} onChange={handlePermissionSelect}
           items={permissionModeChoices.filter(mode => !('hidden' in mode && mode.hidden))} />
       )}

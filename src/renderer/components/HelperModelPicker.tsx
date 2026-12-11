@@ -134,7 +134,7 @@ export function HelperModelPicker({
     const { managedCodexRuntimeModels } = useConfigData();
     const option = runtimeSelection?.option ?? 'builtin';
     const native = option !== 'builtin' && option !== 'dsh';
-    const catalogRuntime = option === 'codex' || option === 'antigravity' ? option : undefined;
+    const catalogRuntime = option === 'codex' || option === 'antigravity' || option === 'codebuddy' ? option : undefined;
     const nativeCatalog = useRuntimeModelCatalog(catalogRuntime, open, 'system-cli',
         catalogRuntime ? detection.detections[catalogRuntime].revision : undefined);
     const nativeModels: readonly RuntimeModelInfo[] = option === 'managed-codex'

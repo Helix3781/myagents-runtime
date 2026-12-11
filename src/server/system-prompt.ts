@@ -42,6 +42,7 @@ function getRuntimeDisplayName(runtime: RuntimeType | undefined): string {
     case 'claude-code': return 'Anthropic Claude Code CLI';
     case 'codex':       return 'OpenAI Codex CLI';
     case 'workbuddy':   return 'WorkBuddy CLI';
+    case 'codebuddy':   return 'CodeBuddy CLI';
     case 'builtin':
     default:
       return 'MyAgents 内置 Claude Agent SDK';

@@ -23,6 +23,7 @@ const detections: RuntimeDetections = {
   'claude-code': { installed: true, version: '1.0.0' },
   codex: { installed: true, version: '1.0.0' },
   workbuddy: { installed: true, version: '1.0.0' },
+  codebuddy: { installed: true, version: '1.0.0' },
 };
 
 describe('RuntimeSelector i18n', () => {

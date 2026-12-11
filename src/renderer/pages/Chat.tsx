@@ -1789,6 +1789,7 @@ export default function Chat({
       'claude-code': { installed: false },
       codex: { installed: false },
       workbuddy: { installed: false },
+      codebuddy: { installed: false },
     },
   );
   const menuRuntimeIdentity = sessionId

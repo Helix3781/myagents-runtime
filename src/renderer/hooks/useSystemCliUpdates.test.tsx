@@ -19,6 +19,7 @@ const detections: RuntimeDetections = {
   antigravity: { installed: true, path: '/installed/agy' },
   codex: { installed: true, path: '/installed/codex' },
   workbuddy: { installed: false },
+  codebuddy: { installed: false },
 };
 
 function Menu({ retry, onChange }: { retry: () => void; onChange: () => void }) {

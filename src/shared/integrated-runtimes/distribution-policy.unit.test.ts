@@ -17,6 +17,7 @@ describe("Agent Runtime distribution policy", () => {
         "codex",
         "antigravity",
         "workbuddy",
+        "codebuddy",
       ],
       defaultIntegratedRuntime: "claude-agent-sdk",
       selectorAvailability: "always",

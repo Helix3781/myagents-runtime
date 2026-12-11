@@ -3781,6 +3781,7 @@ fn run_runtime_detection_with_policy(
         ("antigravity", "agy"),
         ("codex", "codex"),
         ("workbuddy", "workbuddy"),
+        ("codebuddy", "codebuddy"),
     ] {
         results.insert(
             runtime.to_string(),

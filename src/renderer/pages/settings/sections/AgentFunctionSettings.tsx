@@ -30,6 +30,7 @@ export default function AgentFunctionSettings({
     "claude-code": { installed: false },
     codex: { installed: false },
     workbuddy: { installed: false },
+    codebuddy: { installed: false },
   });
   useEffect(() => {
     let active = true;

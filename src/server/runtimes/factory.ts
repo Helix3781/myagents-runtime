@@ -7,7 +7,7 @@ import type { AgentRuntime } from './types';
 const runtimes: Partial<Record<RuntimeType, Promise<AgentRuntime>>> = {};
 
 // Runtime types that have actual implementations
-const SUPPORTED_AGENT_RUNTIMES = new Set<RuntimeType>(['dsh', 'claude-code', 'codex', 'antigravity', 'workbuddy']);
+const SUPPORTED_AGENT_RUNTIMES = new Set<RuntimeType>(['dsh', 'claude-code', 'codex', 'antigravity', 'workbuddy', 'codebuddy']);
 
 /** A title request owns its own adapter. Session callers use the cached instance below. */
 export async function createExternalRuntime(type: RuntimeType): Promise<AgentRuntime> {
@@ -17,6 +17,7 @@ export async function createExternalRuntime(type: RuntimeType): Promise<AgentRun
     case 'antigravity': return new (await import('./antigravity')).AntigravityRuntime();
     case 'codex': return new (await import('./codex')).CodexRuntime();
     case 'workbuddy': return new (await import('./workbuddy')).WorkbuddyRuntime();
+    case 'codebuddy': return new (await import('./codebuddy')).CodebuddyRuntime();
     default: throw new Error('builtin runtime uses the SessionEngine SDK adapter');
   }
 }
@@ -42,7 +43,7 @@ export function getExternalRuntime(type: RuntimeType): Promise<AgentRuntime> {
  * `type === 'builtin'` explicitly.
  */
 export function isExternalRuntime(type: RuntimeType | undefined): boolean {
-  return type === 'claude-code' || type === 'codex' || type === 'antigravity' || type === 'workbuddy';
+  return type === 'claude-code' || type === 'codex' || type === 'antigravity' || type === 'workbuddy' || type === 'codebuddy';
 }
 
 export function isDshRuntime(type: RuntimeType | undefined): type is 'dsh' {
@@ -54,7 +55,7 @@ export function isDshRuntime(type: RuntimeType | undefined): type is 'dsh' {
  */
 export function getCurrentRuntimeType(): RuntimeType {
   const env = process.env.MYAGENTS_RUNTIME;
-  if (env === 'dsh' || env === 'claude-code' || env === 'codex' || env === 'antigravity' || env === 'workbuddy') return env;
+  if (env === 'dsh' || env === 'claude-code' || env === 'codex' || env === 'antigravity' || env === 'workbuddy' || env === 'codebuddy') return env;
   return 'builtin';
 }
 

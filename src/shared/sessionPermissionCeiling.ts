@@ -76,6 +76,12 @@ const RUNTIME_MODE_TIERS: Readonly<Record<RuntimeType, Readonly<Record<string, P
     'full-auto': 2,
     'no-restrictions': 3,
   },
+  codebuddy: {
+    suggest: 0,
+    'auto-edit': 1,
+    'full-auto': 2,
+    'no-restrictions': 3,
+  },
 };
 
 const CANONICAL_MODE_BY_TIER: Readonly<Record<RuntimeType, Readonly<Record<PermissionCeilingTier, string | null>>>> = {
@@ -104,6 +110,12 @@ const CANONICAL_MODE_BY_TIER: Readonly<Record<RuntimeType, Readonly<Record<Permi
     3: 'no-restrictions',
   },
   workbuddy: {
+    0: 'suggest',
+    1: 'auto-edit',
+    2: 'full-auto',
+    3: 'no-restrictions',
+  },
+  codebuddy: {
     0: 'suggest',
     1: 'auto-edit',
     2: 'full-auto',

@@ -9290,6 +9290,8 @@ function hintForMissingRuntime(runtime: RuntimeType): string {
       return 'Install the OpenAI Codex CLI — `npm i -g @openai/codex` or see https://github.com/openai/codex';
     case 'workbuddy':
       return 'Install the WorkBuddy CLI (workbuddy binary) and sign in.';
+    case 'codebuddy':
+      return 'Install the CodeBuddy CLI (codebuddy binary) and sign in.';
     default:
       return '';
   }
