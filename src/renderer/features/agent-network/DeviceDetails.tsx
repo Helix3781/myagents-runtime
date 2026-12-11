@@ -34,6 +34,7 @@ export function DeviceDetails({
   onLeave,
   onCopyId,
   onRename,
+  onRemove,
   membershipBusy,
   membershipError,
 }: {
@@ -49,6 +50,7 @@ export function DeviceDetails({
   onLeave: () => void;
   onCopyId: () => void;
   onRename: () => void;
+  onRemove?: () => void;
   membershipBusy: boolean;
   membershipError: string | null;
 }) {
@@ -145,6 +147,7 @@ export function DeviceDetails({
               onCopyId={onCopyId}
               onRename={onRename}
               onLeave={device.joined ? onLeave : undefined}
+              onRemove={onRemove}
             />
             <button
               ref={close}

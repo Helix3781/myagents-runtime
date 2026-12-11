@@ -25,6 +25,7 @@ export function DeviceCard({
   onLeave,
   onCopyId,
   onRename,
+  onRemove,
 }: {
   device: NetworkDevice;
   /** `undefined` while the catalog is still loading. */
@@ -37,6 +38,7 @@ export function DeviceCard({
   onLeave: () => void;
   onCopyId: () => void;
   onRename: () => void;
+  onRemove?: () => void;
 }) {
   const { t } = useTranslation("app");
   const heading = (
@@ -90,7 +92,7 @@ export function DeviceCard({
             {t(busy ? "agentNetwork.saving" : "agentNetwork.join")}
           </button>
           <div className="pointer-events-auto -mr-1 shrink-0">
-            <DeviceMenu busy={busy} onCopyId={onCopyId} onRename={onRename} />
+            <DeviceMenu busy={busy} onCopyId={onCopyId} onRename={onRename} onRemove={onRemove} />
           </div>
         </div>
         {errorLine}
@@ -154,6 +156,7 @@ export function DeviceCard({
             onCopyId={onCopyId}
             onRename={onRename}
             onLeave={onLeave}
+            onRemove={onRemove}
           />
         </div>
       </div>

@@ -24,6 +24,7 @@ import RuntimeSelector from './RuntimeSelector';
 import { type RuntimeOption, RUNTIME_PRESENTATION } from './runtimePresentation';
 import { useRuntimeDetections } from '@/hooks/useRuntimeDetections';
 import { useRuntimeModelCatalog } from '@/hooks/useRuntimeModelCatalog';
+import { supportsSystemCliModelCatalog } from '@/utils/runtimeModelCatalog';
 import { CC_MODELS, type RuntimeModelInfo } from '../../shared/types/runtime';
 import { projectProvidersForRuntime } from '@/utils/runtimeProviderProjection';
 import type { AppConfig } from '@/config/types';
@@ -134,7 +135,7 @@ export function HelperModelPicker({
     const { managedCodexRuntimeModels } = useConfigData();
     const option = runtimeSelection?.option ?? 'builtin';
     const native = option !== 'builtin' && option !== 'dsh';
-    const catalogRuntime = option === 'codex' || option === 'antigravity' || option === 'codebuddy' ? option : undefined;
+    const catalogRuntime = supportsSystemCliModelCatalog(option) ? option : undefined;
     const nativeCatalog = useRuntimeModelCatalog(catalogRuntime, open, 'system-cli',
         catalogRuntime ? detection.detections[catalogRuntime].revision : undefined);
     const nativeModels: readonly RuntimeModelInfo[] = option === 'managed-codex'

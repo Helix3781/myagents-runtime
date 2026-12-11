@@ -825,8 +825,15 @@ pub(crate) fn start(
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         let _monitor = match monitor {
             Ok(m) => m,
-            Err(_) => {
-                owner.power_boundary(&app, true);
+            Err(error) => {
+                // A missing sleep/wake subscription must not gate the network:
+                // treating it as "suspended" would silently disable every remote
+                // call until the next app start.
+                crate::ulog_warn!(
+                    "[agent-network] power monitor unavailable code={}; continuing without suspend boundary",
+                    error.code
+                );
+                owner.power_boundary(&app, false);
                 return;
             }
         };

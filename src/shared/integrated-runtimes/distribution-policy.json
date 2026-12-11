@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "allowedIntegratedRuntimes": ["claude-agent-sdk", "dsh"],
-  "allowedExternalRuntimes": ["claude-code", "codex", "antigravity", "workbuddy", "codebuddy"],
+  "allowedExternalRuntimes": ["claude-code", "codex", "antigravity", "workbuddy"],
   "defaultIntegratedRuntime": "claude-agent-sdk",
   "selectorAvailability": "always"
 }

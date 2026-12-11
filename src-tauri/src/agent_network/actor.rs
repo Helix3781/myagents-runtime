@@ -586,6 +586,15 @@ pub(crate) fn start(
                             Some(error)
                         }
                     };
+                    if let Some(error) = &error {
+                        // The aggregate line reports only counts; without the code a
+                        // silent reconnect loop cannot be diagnosed from logs.
+                        crate::ulog_warn!(
+                            "[agent-network] connect failed code={} retryable={}",
+                            error.code,
+                            error.retryable
+                        );
+                    }
                     owner.publish(
                         &app,
                         phase.generation,
@@ -603,6 +612,11 @@ pub(crate) fn start(
                 }
                 Err(error) => {
                     retry_after = error.retry_after;
+                    crate::ulog_warn!(
+                        "[agent-network] account unavailable code={} retryable={}",
+                        error.code,
+                        error.retryable
+                    );
                     owner.publish(
                         &app,
                         phase.generation,

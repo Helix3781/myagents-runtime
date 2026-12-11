@@ -1,5 +1,11 @@
 {
   "retryOlderPage": "重新加载更早的消息",
+  "screenshot": {
+    "overlayHint": "拖动选择区域 · Enter 确认 · Esc 取消",
+    "tooSmall": "选区太小，请重新拖拽",
+    "failed": "截图失败",
+    "limitReached": "图片附件已达上限"
+  },
   "transcriptSave": {
     "warning": "对话记录暂时无法保存，不影响继续使用；未保存内容可能在关闭后丢失。",
     "recovered": "对话记录保存已恢复。"
@@ -18,6 +24,7 @@
     "placeholder": "输入消息，使用 @ 引用文件，/ 使用技能...",
     "companionPlaceholder": "问问 Mino，或者派个活…",
     "addScreenshot": "添加屏幕截图",
+    "screenshot": "截图",
     "send": "发送",
     "stop": "停止",
     "stopRetry": "停止重试",

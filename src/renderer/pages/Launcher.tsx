@@ -83,6 +83,7 @@ import {
   type OfficialToolId,
 } from '../../shared/official-tools';
 import { useRuntimeModelCatalog } from '@/hooks/useRuntimeModelCatalog';
+import { supportsSystemCliModelCatalog } from '@/utils/runtimeModelCatalog';
 import { useRuntimeDetections } from '@/hooks/useRuntimeDetections';
 import { useSystemCliUpdates } from '@/hooks/useSystemCliUpdates';
 import { resolveBuiltinPermissionMode, resolveLauncherProvider } from '@/utils/optionResolve';
@@ -311,8 +312,14 @@ export default function Launcher({
     launcherRuntime === 'dsh' &&
     !isDshReadyForLaunch(runtimeDetections.dsh.readiness);
   const [, setModelMenuOpen] = useState(false);
+  // Whitelist the runtimes that own their own CLI model discovery. Anything not
+  // listed here gets `undefined`, which makes the hook skip the request entirely
+  // and leaves the dropdown empty while the server has a full list.
+  const launcherCatalogRuntime = !usesManagedCodexProvider && supportsSystemCliModelCatalog(launcherRuntime)
+    ? launcherRuntime
+    : undefined;
   const runtimeModelCatalog = useRuntimeModelCatalog(
-    !usesManagedCodexProvider && (launcherRuntime === 'codex' || launcherRuntime === 'antigravity') ? launcherRuntime : undefined,
+    launcherCatalogRuntime,
     true, 'system-cli', runtimeDetections[launcherRuntime]?.revision,
   );
   const launcherRuntimeModels = usesManagedCodexProvider

@@ -233,6 +233,13 @@
       "resetTitle": "Restore default shortcut",
       "resetDefault": "Reset"
     },
+    "screenshot": {
+      "title": "Screenshot Shortcut",
+      "description": "Press the shortcut, then drag to select a screen region — the capture is added to the current chat input.",
+      "enableTitle": "Enable shortcut",
+      "enableDescription": "When disabled, this shortcut is no longer registered",
+      "shortcutTitle": "Current shortcut"
+    },
     "recorder": {
       "cancelled": "Cancelled",
       "recordingDisplay": "Press shortcut... (Esc cancels)",

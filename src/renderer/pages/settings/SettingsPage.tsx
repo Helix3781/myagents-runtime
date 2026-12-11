@@ -335,6 +335,9 @@ function isSubscriptionLoginActiveStatus(
   return status === 'starting' || status === 'waiting';
 }
 
+/** Mirrors the Rust-side default for the screenshot shortcut (PRD 0.2.16). */
+const DEFAULT_SCREENSHOT_ACCELERATOR = 'CmdOrCtrl+Shift+X';
+
 export default function Settings(props: SettingsProps) {
   return (
     <OverlayOwnerActiveContext.Provider value={props.isActive !== false}>
@@ -613,6 +616,61 @@ function SettingsPage({
       }
     },
     [summonEnabled, summonAccelerator],
+  );
+
+  // Screenshot shortcut — same optimistic-mirror pattern as the global summon
+  // shortcut above, backed by cmd_get_screenshot_shortcut /
+  // cmd_set_screenshot_shortcut (Rust validates, registers and persists).
+  const [screenshotEnabled, setScreenshotEnabled] = useState(true);
+  const [screenshotAccelerator, setScreenshotAccelerator] = useState(
+    DEFAULT_SCREENSHOT_ACCELERATOR,
+  );
+  useEffect(() => {
+    if (mode !== 'settings') return;
+    if (!isTauriEnvironment()) return;
+    invoke<{ enabled: boolean; accelerator: string }>(
+      'cmd_get_screenshot_shortcut',
+    )
+      .then((cfg) => {
+        setScreenshotEnabled(cfg.enabled);
+        setScreenshotAccelerator(
+          cfg.accelerator || DEFAULT_SCREENSHOT_ACCELERATOR,
+        );
+      })
+      .catch((e) => {
+        console.warn('[Settings] load screenshot shortcut failed:', e);
+      });
+  }, [mode]);
+  const applyScreenshotShortcut = useCallback(
+    async (next: { enabled: boolean; accelerator: string }) => {
+      if (!isTauriEnvironment()) return;
+      const prevEnabled = screenshotEnabled;
+      const prevAccelerator = screenshotAccelerator;
+      // Optimistic UI — pre-apply, revert on Err.
+      setScreenshotEnabled(next.enabled);
+      setScreenshotAccelerator(next.accelerator);
+      try {
+        await invoke('cmd_set_screenshot_shortcut', {
+          enabled: next.enabled,
+          accelerator: next.accelerator,
+        });
+        toastRef.current.success(
+          tSettingsRef.current(
+            next.enabled
+              ? 'shortcuts.toasts.enabled'
+              : 'shortcuts.toasts.disabled',
+          ),
+        );
+      } catch (e) {
+        setScreenshotEnabled(prevEnabled);
+        setScreenshotAccelerator(prevAccelerator);
+        const msg = e instanceof Error ? e.message : String(e);
+        toastRef.current.error(
+          tSettingsRef.current('shortcuts.toasts.saveFailed', { message: msg }),
+        );
+      }
+    },
+    [screenshotEnabled, screenshotAccelerator],
   );
 
   // Download progress — listen directly for Tauri events to avoid re-render blast radius
@@ -5271,6 +5329,104 @@ function SettingsPage({
                         !isTauriEnvironment() ||
                         !summonEnabled ||
                         summonAccelerator === DEFAULT_SUMMON_ACCELERATOR
+                          ? 'opacity-40 cursor-not-allowed'
+                          : 'cursor-pointer'
+                      }`}
+                      title={tSettings('shortcuts.summon.resetTitle')}
+                    >
+                      {tSettings('shortcuts.summon.resetDefault')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Screenshot Shortcut — same card structure as the global
+                                summon shortcut above, so all capture shortcuts
+                                live next to each other. */}
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] p-5">
+                <h3 className="text-base font-medium text-[var(--ink)]">
+                  {tSettings('shortcuts.screenshot.title')}
+                </h3>
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                  {tSettings('shortcuts.screenshot.description')}
+                </p>
+
+                {/* Enable toggle */}
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex-1 pr-4">
+                    <p className="text-sm font-medium text-[var(--ink)]">
+                      {tSettings('shortcuts.screenshot.enableTitle')}
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      {isTauriEnvironment()
+                        ? tSettings('shortcuts.screenshot.enableDescription')
+                        : tSettings('shortcuts.desktopOnly')}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() =>
+                      void applyScreenshotShortcut({
+                        enabled: !screenshotEnabled,
+                        accelerator: screenshotAccelerator,
+                      })
+                    }
+                    disabled={!isTauriEnvironment()}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                      !isTauriEnvironment()
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'cursor-pointer'
+                    } ${
+                      screenshotEnabled
+                        ? 'bg-[var(--accent)]'
+                        : 'bg-[var(--line-strong)]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-[var(--toggle-thumb)] shadow transition-transform ${
+                        screenshotEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Shortcut recorder + reset */}
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex-1 pr-4">
+                    <p className="text-sm font-medium text-[var(--ink)]">
+                      {tSettings('shortcuts.screenshot.shortcutTitle')}
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      {tSettings('shortcuts.summon.currentDescription')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ShortcutRecorder
+                      value={screenshotAccelerator}
+                      onChange={(accel) =>
+                        void applyScreenshotShortcut({
+                          enabled: screenshotEnabled,
+                          accelerator: accel,
+                        })
+                      }
+                      disabled={!isTauriEnvironment() || !screenshotEnabled}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void applyScreenshotShortcut({
+                          enabled: screenshotEnabled,
+                          accelerator: DEFAULT_SCREENSHOT_ACCELERATOR,
+                        })
+                      }
+                      disabled={
+                        !isTauriEnvironment() ||
+                        !screenshotEnabled ||
+                        screenshotAccelerator === DEFAULT_SCREENSHOT_ACCELERATOR
+                      }
+                      className={`text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors ${
+                        !isTauriEnvironment() ||
+                        !screenshotEnabled ||
+                        screenshotAccelerator === DEFAULT_SCREENSHOT_ACCELERATOR
                           ? 'opacity-40 cursor-not-allowed'
                           : 'cursor-pointer'
                       }`}

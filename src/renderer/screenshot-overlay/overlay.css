@@ -1,0 +1,269 @@
+/* Screenshot overlay window — self-contained, no Tailwind utilities.
+   The window is frameless, always-on-top and covers the whole virtual
+   screen, so this stylesheet owns every pixel: no theme tokens, no
+   transparent window class (that would show the desktop through the
+   screenshot before the frame resolves). */
+
+html.screenshot-overlay,
+html.screenshot-overlay body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Pure black first paint — avoids a white flash while
+     `cmd_screenshot_frame` is still capturing. */
+  background: #000;
+  color: #fff;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The main app paints a dotted body texture through `body::before`;
+   it would tint the screenshot, so drop it for this window. */
+html.screenshot-overlay body::before {
+  content: none;
+}
+
+html.screenshot-overlay #root {
+  position: static;
+  min-height: 0;
+  height: 100%;
+}
+
+.so-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+
+.so-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  /* `fill` (not `cover`) keeps frame pixels aligned 1:1 with the CSS-pixel
+     selection rect, which is what the crop math assumes. */
+  object-fit: fill;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* Full-screen dim layer, used until there is a selection rect. */
+.so-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* Dim, never replace: the desktop frame must stay legible underneath. */
+  background: rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+/* The selection rect dims everything *around* itself via a giant
+   outward box-shadow — cheaper and jitter-free vs. four sibling divs. */
+.so-selection {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1px solid #79c0ff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.so-handle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #79c0ff;
+}
+
+.so-handle--nw {
+  left: -3px;
+  top: -3px;
+}
+
+.so-handle--ne {
+  right: -3px;
+  top: -3px;
+}
+
+.so-handle--sw {
+  left: -3px;
+  bottom: -3px;
+}
+
+.so-handle--se {
+  right: -3px;
+  bottom: -3px;
+}
+
+.so-size-label {
+  position: absolute;
+  left: 0;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.so-size-label--above {
+  top: -22px;
+}
+
+.so-size-label--inside {
+  top: 4px;
+  left: 4px;
+}
+
+.so-hint-bar {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.so-notice {
+  position: absolute;
+  z-index: 6;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffd666;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Visible loading state: a black first frame is never silent. */
+.so-loading {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #79c0ff;
+  border-radius: 50%;
+  animation: so-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes so-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Frame capture / asset load failed: show the existing i18n copy, not black. */
+.so-error {
+  position: absolute;
+  z-index: 8;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+  padding: 18px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.82);
+  text-align: center;
+  pointer-events: none;
+}
+
+.so-error__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.so-error__sub {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+}
+
+/* Mouse-first confirmation: big, high-contrast buttons when a rect exists. */
+.so-actions {
+  position: absolute;
+  z-index: 7;
+  bottom: 26px;
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(12, 12, 12, 0.82);
+}
+
+.so-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.so-action:hover,
+.so-action:focus-visible {
+  outline: 2px solid #79c0ff;
+  outline-offset: 2px;
+}
+
+.so-action--confirm {
+  border-color: #2f81f7;
+  background: #2f81f7;
+}
+
+.so-action--confirm:hover,
+.so-action--confirm:focus-visible {
+  background: #4c94ff;
+}

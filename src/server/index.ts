@@ -3391,7 +3391,7 @@ async function main() {
             {
               runtimeSource,
               signal: request.signal,
-              throwOnError: type === 'codex' || type === 'antigravity' || type === 'codebuddy',
+              throwOnError: type === 'codex' || type === 'antigravity',
               inventoryRevision: url.searchParams.get('inventoryRevision') ?? undefined,
               desktopInventory: true,
             },

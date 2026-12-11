@@ -33,7 +33,6 @@ export const RUNTIME_PRESENTATION: Record<RuntimeOption, RuntimePresentation> = 
   'managed-codex': { name: 'MyAgents (Codex)', icon: myagentsIcon, engineIcon: codexIcon },
   codex: { name: 'Codex CLI', icon: codexIcon },
   workbuddy: { name: 'WorkBuddy CLI', icon: workbuddyIcon },
-  codebuddy: { name: 'CodeBuddy CLI', icon: workbuddyIcon },
 };
 
 /** Managed Codex and the user's Codex CLI share a runtime type, but not an owner. */

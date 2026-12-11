@@ -9,7 +9,6 @@ const DEFAULT_DETECTIONS: RuntimeDetections = {
   'claude-code': { installed: false },
   codex: { installed: false },
   workbuddy: { installed: false },
-  codebuddy: { installed: false },
 };
 
 export function useRuntimeDetections(enabled = true) {

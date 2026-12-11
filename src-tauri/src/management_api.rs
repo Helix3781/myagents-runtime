@@ -135,7 +135,6 @@ async fn runtime_model_catalog_target_handler(
         "codex" => "codex",
         "antigravity" => "agy",
         "workbuddy" => "workbuddy",
-        "codebuddy" => "codebuddy",
         _ => {
             return no_store_json(
                 serde_json::json!({ "ok": false, "error": "Runtime does not have a system CLI catalog" }),

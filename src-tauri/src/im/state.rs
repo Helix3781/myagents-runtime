@@ -173,12 +173,13 @@ pub(super) fn normalize_runtime_type(runtime: Option<&str>) -> String {
         Some("claude-code") => "claude-code".to_string(),
         Some("codex") => "codex".to_string(),
         Some("antigravity") => "antigravity".to_string(),
+        Some("workbuddy") => "workbuddy".to_string(),
         _ => "builtin".to_string(),
     }
 }
 
 pub(super) fn is_external_runtime_type(runtime: &str) -> bool {
-    matches!(runtime, "claude-code" | "codex" | "antigravity")
+    matches!(runtime, "claude-code" | "codex" | "antigravity" | "workbuddy")
 }
 
 pub(super) fn runtime_source_for_runtime(

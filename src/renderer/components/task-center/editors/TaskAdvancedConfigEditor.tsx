@@ -51,6 +51,7 @@ import {
   clearRuntimeModelOverride,
   resolveAgentRuntimeModelCatalogIdentity,
   resolveRuntimeModelCatalogIdentity,
+  supportsSystemCliModelCatalog,
 } from '@/utils/runtimeModelCatalog';
 import { ordinaryProviderDefaults, projectProvidersForRuntime } from '@/utils/runtimeProviderProjection';
 
@@ -309,7 +310,7 @@ export function TaskAdvancedConfigEditor(props: Props) {
   // Static for CC; dynamic for Codex (queried from the CLI). Mirrors
   // Chat.tsx:721-738. Empty list while the fetch is in flight is fine —
   // the picker just shows "跟随 Agent 当前模型" alone.
-  const systemCatalogRuntime = effectiveOption === 'codex' || effectiveOption === 'antigravity' || effectiveOption === 'codebuddy' ? effectiveOption : undefined;
+  const systemCatalogRuntime = supportsSystemCliModelCatalog(effectiveOption) ? effectiveOption : undefined;
   const systemCatalog = useRuntimeModelCatalog(systemCatalogRuntime, modelPickerOpen === 'external',
     'system-cli', systemCatalogRuntime ? detection.detections[systemCatalogRuntime].revision : undefined);
   const externalRuntimeModels = effectiveOption === 'managed-codex'
@@ -798,7 +799,7 @@ function ModelPicker(props: {
             follow={{ name: t('advanced.followAgentCurrentModel'), selected: !externalSelectedModel, select: onSelectExternalFollow }}>
             {externalRuntimeModels.length === 0 && (
               <div className="px-3 py-3 text-xs leading-relaxed text-[var(--ink-muted)]">
-                {t(effectiveRuntime === 'codex' || effectiveRuntime === 'codebuddy' ? 'advanced.queryingModels' : 'advanced.noRuntimeModels')}
+                {t(effectiveRuntime === 'codex' ? 'advanced.queryingModels' : 'advanced.noRuntimeModels')}
               </div>
             )}
           </GroupedModelList>

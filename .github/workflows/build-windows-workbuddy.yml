@@ -12,6 +12,12 @@ on:
 
 env:
   NODE_OPTIONS: "--max-old-space-size=4096"
+  # 构建期 Team Space 开关（build.rs 读进程环境优先于 .env；这些是公开部署标识，不是密钥）。
+  # 仓库里 .env 被 gitignore，CI 只能靠这里注入，否则打出来的包 Space 入口是关的。
+  MYAGENTS_SPACE_ENABLED: "true"
+  MYAGENTS_SPACE_BASE_URL: "https://space.myagents.io"
+  MYAGENTS_SPACE_DEV_BASE_URL: "https://space-dev.myagents.io"
+  MYAGENTS_SPACE_PUBLIC_CLIENT_ID: "myagents-desktop-official"
 
 jobs:
   build-windows:

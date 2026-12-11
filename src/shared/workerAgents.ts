@@ -48,7 +48,6 @@ export const WORKER_PERMISSION_MODES: Readonly<Record<RuntimeType, readonly stri
   'claude-code': ['bypassPermissions', 'dontAsk'],
   codex: ['no-restrictions'],
   workbuddy: ['no-restrictions'],
-  codebuddy: ['no-restrictions'],
   antigravity: ['dangerously-skip-permissions'],
 };
 

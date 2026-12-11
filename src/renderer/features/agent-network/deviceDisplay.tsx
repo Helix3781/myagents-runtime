@@ -5,6 +5,7 @@ import {
   EditIcon,
   LogOutIcon,
   MonitorIcon,
+  TrashIcon,
 } from "@/components/icons";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import {
@@ -83,17 +84,19 @@ export function LocalTag() {
   );
 }
 
-/** Secondary device actions; leaving is destructive, so it sits last. */
+/** Secondary device actions; leaving and removal are destructive, so they sit last. */
 export function DeviceMenu({
   busy,
   onCopyId,
   onRename,
   onLeave,
+  onRemove,
 }: {
   busy: boolean;
   onCopyId: () => void;
   onRename: () => void;
   onLeave?: () => void;
+  onRemove?: () => void;
 }) {
   const { t } = useTranslation("app");
   return (
@@ -116,16 +119,30 @@ export function DeviceMenu({
             },
           ],
         },
-        ...(onLeave
+        ...(onLeave || onRemove
           ? [
               {
                 items: [
-                  {
-                    icon: <LogOutIcon className="h-3.5 w-3.5" />,
-                    label: t("agentNetwork.leave"),
-                    onClick: onLeave,
-                    danger: true,
-                  },
+                  ...(onLeave
+                    ? [
+                        {
+                          icon: <LogOutIcon className="h-3.5 w-3.5" />,
+                          label: t("agentNetwork.leave"),
+                          onClick: onLeave,
+                          danger: true,
+                        },
+                      ]
+                    : []),
+                  ...(onRemove
+                    ? [
+                        {
+                          icon: <TrashIcon className="h-3.5 w-3.5" />,
+                          label: t("agentNetwork.removeDevice"),
+                          onClick: onRemove,
+                          danger: true,
+                        },
+                      ]
+                    : []),
                 ],
               },
             ]

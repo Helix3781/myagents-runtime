@@ -5,6 +5,7 @@ import type { AgentConfigMutation } from '../../../shared/agentConfigMutation';
 // Metadata (name/icon) writes to both Project and AgentConfig.
 
 import { isImeComposingEvent } from '@/utils/imeKeyboard';
+import { supportsSystemCliModelCatalog } from '@/utils/runtimeModelCatalog';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRightIcon } from '@/components/icons';
@@ -85,9 +86,9 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
   ), [currentRuntime, usesManagedCodexProvider]);
   const usesSystemCli = !usesProductConfiguration && !usesManagedCodexProvider;
   const isAntigravity = currentRuntime === 'antigravity';
-  /** Codex app-server protocol runtimes (Codex CLI itself plus its CLI shells). */
-  const isCodexProtocol = currentRuntime === 'codex' || currentRuntime === 'codebuddy';
-  const systemModelRuntime = usesSystemCli && (isCodexProtocol || isAntigravity) ? currentRuntime : undefined;
+  /** Codex app-server protocol runtime (Codex CLI itself). */
+  const isCodexProtocol = currentRuntime === 'codex';
+  const systemModelRuntime = usesSystemCli && supportsSystemCliModelCatalog(currentRuntime) ? currentRuntime : undefined;
   const usesNativeModelSettings = usesManagedCodexProvider || systemModelRuntime !== undefined;
   const systemCatalog = useRuntimeModelCatalog(systemModelRuntime,
     openPopup === 'model' || openPopup === 'effort', 'system-cli',
@@ -399,7 +400,6 @@ export default function WorkspaceBasicsSection({ project, agent, agentDir }: Wor
           {usesSystemCli && (() => {
             const runtimeLabel = currentRuntime === 'antigravity' ? 'Antigravity CLI' : currentRuntime === 'claude-code' ? 'Claude Code'
               : currentRuntime === 'codex' ? 'Codex'
-              : currentRuntime === 'codebuddy' ? 'CodeBuddy'
               : currentRuntime;
             return (
               <p className="rounded-lg bg-[var(--accent-warm-subtle)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink-muted)]">

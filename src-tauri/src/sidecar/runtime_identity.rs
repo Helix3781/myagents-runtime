@@ -11,6 +11,20 @@ const ANTHROPIC_SUBSCRIPTION_PROVIDER_ID: &str = "anthropic-sub";
 #[cfg(test)]
 const ANTIGRAVITY_SUBSCRIPTION_PROVIDER_ID: &str = "antigravity-sub";
 
+/// External Runtimes that run on the CLI-owned `system-cli` protocol family.
+///
+/// Must stay in sync with `EXTERNAL_RUNTIME_IDS` in
+/// `src/shared/integrated-runtimes/identity.ts` (minus managed Codex, which has
+/// its own arm). When this list drifts, every session born from an Agent whose
+/// `runtimePreference` names the missing runtime fails with
+/// `RUNTIME_BINDING_INCOMPATIBLE: unsupported runtimePreference external/<id>`.
+const SYSTEM_CLI_EXTERNAL_RUNTIMES: &[&str] =
+    &["claude-code", "codex", "antigravity", "workbuddy"];
+
+fn is_system_cli_external_runtime(runtime: &str) -> bool {
+    SYSTEM_CLI_EXTERNAL_RUNTIMES.contains(&runtime)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeIdentity {
     pub runtime: String,
@@ -166,7 +180,7 @@ fn runtime_identity_from_binding(binding: &serde_json::Value) -> Result<RuntimeI
                 .ok_or("runtimeBinding.implementationVersion is missing")?;
             RuntimeIdentity::new(Some("codex"), Some("managed-provider"))
         }
-        ("external", runtime @ ("claude-code" | "codex" | "antigravity")) => {
+        ("external", runtime) if is_system_cli_external_runtime(runtime) => {
             RuntimeIdentity::new(Some(runtime), Some("system-cli"))
         }
         _ => return Err(format!("unsupported runtimeBinding {family}/{id}")),
@@ -184,7 +198,7 @@ fn runtime_identity_from_preference(
         ("integrated", "claude-agent-sdk") => Ok(RuntimeIdentity::new(Some("builtin"), None)),
         ("integrated", "dsh") => Ok(RuntimeIdentity::new(Some("dsh"), Some("integrated"))),
         ("managed-provider", "managed-codex") => Ok(RuntimeIdentity::new(Some("codex"), Some("managed-provider"))),
-        ("external", runtime @ ("claude-code" | "codex" | "antigravity")) => {
+        ("external", runtime) if is_system_cli_external_runtime(runtime) => {
             Ok(RuntimeIdentity::new(Some(runtime), Some("system-cli")))
         }
         _ => Err(format!("unsupported runtimePreference {family}/{id}")),
@@ -213,7 +227,7 @@ fn runtime_identity_from_legacy_agent(
         {
             Ok(RuntimeIdentity::new(Some("codex"), Some("managed-provider")))
         }
-        runtime @ ("claude-code" | "codex" | "antigravity") => {
+        runtime if is_system_cli_external_runtime(runtime) => {
             Ok(RuntimeIdentity::new(Some(runtime), Some("system-cli")))
         }
         "dsh" if runtime_source.is_none() || runtime_source == Some("integrated") => {
@@ -545,7 +559,7 @@ fn runtime_identity_from_legacy_session(
             Some("codex"),
             Some("managed-provider"),
         )),
-        (runtime @ ("claude-code" | "codex" | "antigravity"), None | Some("system-cli")) => {
+        (runtime, None | Some("system-cli")) if is_system_cli_external_runtime(runtime) => {
             Ok(RuntimeIdentity::new(Some(runtime), Some("system-cli")))
         }
         ("dsh", None | Some("integrated")) => {
@@ -554,7 +568,7 @@ fn runtime_identity_from_legacy_session(
         ("builtin", Some(source)) => Err(format!(
             "legacy builtin Session cannot use runtimeSource {source}"
         )),
-        (runtime @ ("claude-code" | "codex" | "antigravity"), Some(source)) => Err(format!(
+        (runtime, Some(source)) if is_system_cli_external_runtime(runtime) => Err(format!(
             "legacy {runtime} Session cannot use runtimeSource {source}"
         )),
         ("dsh", Some(source)) => Err(format!(

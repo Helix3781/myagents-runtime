@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -95,6 +96,23 @@ function AgentNetworkContent({
     [selected, setSelected] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<NetworkDevice | null>(null);
   const [renaming, setRenaming] = useState<NetworkDevice | null>(null);
+  const [removing, setRemoving] = useState<NetworkDevice | null>(null);
+  // Removed devices are filtered from this client only. The network still owns
+  // the membership record — removal here means "stop showing it on this device".
+  const hiddenStorageKey = `myagents.agentNetwork.hiddenDevices:${connectionId}`;
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      const parsed: unknown = JSON.parse(
+        localStorage.getItem(hiddenStorageKey) ?? "[]",
+      );
+      return Array.isArray(parsed)
+        ? parsed.filter((value): value is string => typeof value === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const hiddenDevices = useMemo(() => new Set(hidden), [hidden]);
   const [busy, setBusy] = useState<Record<string, boolean>>({}),
     [errors, setErrors] = useState<Record<string, string>>({});
   const [catalogs, setCatalogs] = useState<Record<string, DeviceCatalog>>({});
@@ -222,6 +240,18 @@ function AgentNetworkContent({
     } catch {
       toast?.error(t("agentNetwork.copyFailed"));
     }
+  }
+  function removeDevice(device: NetworkDevice) {
+    const next = Array.from(new Set([...hidden, device.deviceId]));
+    setHidden(next);
+    try {
+      localStorage.setItem(hiddenStorageKey, JSON.stringify(next));
+    } catch {
+      // A full or blocked localStorage must not block the in-memory removal.
+    }
+    setRemoving(null);
+    if (selected === device.deviceId) setSelected(null);
+    toast?.success(t("agentNetwork.removeDeviceDone", { name: device.name }));
   }
   async function renameDevice(device: NetworkDevice, name: string) {
     const generation = networkGeneration(connectionId);
@@ -370,13 +400,17 @@ function AgentNetworkContent({
     );
   }
   const localId = getDeviceId();
+  const listedDevices = devices.filter(
+    (device) =>
+      device.deviceId === localId || !hiddenDevices.has(device.deviceId),
+  );
   const isRemoteOffline = (device: NetworkDevice) =>
     device.deviceId !== localId && device.connectionState === "offline";
-  const offlineDevices = devices.filter(isRemoteOffline);
-  const visibleDevices = devices.filter((device) => !isRemoteOffline(device));
+  const offlineDevices = listedDevices.filter(isRemoteOffline);
+  const visibleDevices = listedDevices.filter((device) => !isRemoteOffline(device));
   const joinedDevices = visibleDevices.filter((device) => device.joined);
   const pendingDevices = visibleDevices.filter((device) => !device.joined);
-  const joinedCatalogs = devices.filter((device) => device.joined).map(
+  const joinedCatalogs = listedDevices.filter((device) => device.joined).map(
     (device) => catalogs[device.deviceId],
   );
   const catalogsKnown = joinedCatalogs.every(
@@ -415,6 +449,9 @@ function AgentNetworkContent({
       onCopyId={() => {
         void copyDeviceId(device);
       }}
+      onRemove={
+        device.deviceId === localId ? undefined : () => setRemoving(device)
+      }
     />
   );
   return (
@@ -531,9 +568,25 @@ function AgentNetworkContent({
         {!loading &&
           !loadError &&
           snapshot.state === "ready" &&
-          devices.length === 0 && (
+          listedDevices.length === 0 && (
             <p className="py-8 text-sm text-[var(--ink-muted)]">
               {t("agentNetwork.noDevices")}
+              {hidden.length > 0 && (
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    setHidden([]);
+                    try {
+                      localStorage.removeItem(hiddenStorageKey);
+                    } catch {
+                      // Ignore storage failures; the list is already restored.
+                    }
+                  }}
+                >
+                  {t("agentNetwork.restoreHiddenDevices", { count: hidden.length })}
+                </button>
+              )}
             </p>
           )}
         {!complete && (
@@ -558,6 +611,11 @@ function AgentNetworkContent({
           onCopyId={() => {
             void copyDeviceId(selectedDevice);
           }}
+          onRemove={
+            selectedDevice.deviceId === localId
+              ? undefined
+              : () => setRemoving(selectedDevice)
+          }
           onRetry={() => {
             void retryCatalog(selectedDevice.deviceId);
           }}
@@ -571,6 +629,18 @@ function AgentNetworkContent({
           currentName={renaming.name}
           onConfirm={(name) => renameDevice(renaming, name)}
           onCancel={() => setRenaming(null)}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={t("agentNetwork.removeDeviceTitle")}
+          message={t("agentNetwork.removeDeviceMessage", {
+            name: removing.name,
+          })}
+          confirmText={t("agentNetwork.removeDeviceConfirm")}
+          confirmVariant="danger"
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => removeDevice(removing)}
         />
       )}
       {leaving && (

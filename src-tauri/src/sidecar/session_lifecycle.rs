@@ -1660,7 +1660,7 @@ pub async fn cmd_ensure_session_sidecar(
             || !is_canonical_session_id(&sessionId)
             || !matches!(
                 birthRuntime.as_deref(),
-                Some("builtin" | "claude-code" | "codex" | "antigravity")
+                Some("builtin" | "claude-code" | "codex" | "antigravity" | "workbuddy")
             )
             || !matches!(
                 birthRuntimeSource.as_deref(),

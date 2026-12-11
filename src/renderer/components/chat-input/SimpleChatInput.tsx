@@ -11,6 +11,7 @@ import {
   GaugeIcon,
   LoaderIcon,
   AttachIcon,
+  CameraIcon,
   PlusIcon,
   SendIcon,
   SlidersIcon,
@@ -57,6 +58,7 @@ import { resolveAntigravityModelSelection } from '../../../shared/antigravityMod
 import { ANTIGRAVITY_FULL_ACCESS } from '../../../shared/types/runtime';
 import { retainFocusOnMouseDown } from '@/utils/focusRetention';
 import { detectExcessiveRepetition } from '@/utils/excessiveRepetition';
+import { isTauriEnvironment } from '@/utils/browserMock';
 import { isProviderAvailable } from '@/config/configService';
 import { modelSupportsModality } from '@/config/services/providerService';
 import { Popover } from '@/components/ui/Popover';
@@ -69,6 +71,7 @@ import {
   BUILTIN_FALLBACK_SLASH_COMMANDS,
   LAUNCHER_MIN_LINES,
   LINE_HEIGHT,
+  MAX_IMAGES,
   MAX_LINES,
 } from './constants';
 import { imageAttachmentName } from './attachmentNames';
@@ -76,6 +79,7 @@ import { MentionPicker } from './components/MentionPicker';
 import { useMentionPicker, type MentionOption } from './hooks/useMentionPicker';
 import { McpStatusNotice } from './components/McpStatusNotice';
 import { useAttachmentHandling } from './hooks/useAttachmentHandling';
+import { useScreenshotInsert } from '@/hooks/useScreenshotInsert';
 import { PermissionModeIcon, PermissionModeMenuContent } from '../PermissionModeMenu';
 
 // ===== Module-level pure helpers (extracted from render body) =====
@@ -228,7 +232,8 @@ const SimpleChatInput = memo(forwardRef<SimpleChatInputHandle, SimpleChatInputPr
   const isExternalRuntime = usesExternalRuntimeControls;
   const usesManagedCodex = isRuntimeBackedProvider(provider);
   const usesCliSessionSettings = isExternalRuntime && (
-    runtime === 'antigravity' || (runtime === 'codex' && mcpEffectiveSnapshot?.runtimeSource !== 'managed-provider')
+    runtime === 'antigravity' || runtime === 'workbuddy'
+    || (runtime === 'codex' && mcpEffectiveSnapshot?.runtimeSource !== 'managed-provider')
   );
   const usesProductMcp = !isExternalRuntime || usesCliSessionSettings;
   const antigravityMcpReadOnly = runtime === 'antigravity' && !isLauncherMode;
@@ -799,6 +804,58 @@ const SimpleChatInput = memo(forwardRef<SimpleChatInputHandle, SimpleChatInputPr
     setShowPlusMenu,
     notifyUnsupportedImageFallback,
     onWorkspaceRefresh,
+  });
+
+  // ── Screenshot → image attachment ─────────────────────────────────────
+  // Desktop only: Rust grabs the full screen and opens the selection overlay;
+  // the overlay emits `screenshot:captured` into this (main) window. The crop
+  // lands here as an inline PNG attachment, exactly like a pasted image, so
+  // the send path (`imagePayloadForSend`) needs no special case.
+  //
+  // Gated on `active`: inactive tab workspaces stay mounted (contentVisibility
+  // hidden), so an ungated listener would dump the capture into every tab's
+  // draft at once.
+  const screenshotAvailable = isTauriEnvironment() && active;
+
+  const handleScreenshotCaptured = useCallback((shot: { dataUrl: string; width: number; height: number }) => {
+    // Cap check first: a silently-dropped capture is the worst outcome.
+    if (images.length >= MAX_IMAGES) {
+      toastRef.current.warning(t('screenshot.limitReached'));
+      return;
+    }
+    const commaIndex = shot.dataUrl.indexOf(',');
+    const base64 = commaIndex >= 0 ? shot.dataUrl.slice(commaIndex + 1) : '';
+    const capturedAt = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${capturedAt.getFullYear()}${pad(capturedAt.getMonth() + 1)}${pad(capturedAt.getDate())}`
+      + `-${pad(capturedAt.getHours())}${pad(capturedAt.getMinutes())}${pad(capturedAt.getSeconds())}`;
+    const name = `screenshot-${stamp}.png`;
+
+    setImages((prev) => {
+      // Defensive re-check: two captures can land in the same tick.
+      if (prev.length >= MAX_IMAGES) return prev;
+      return [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+          // Inline attachments don't ship the File bytes — `preview` carries
+          // the dataUrl and `imagePayloadForSend` derives base64 from it.
+          // Matches `addPreparedImageAttachment`'s empty-File convention.
+          file: new File([], name, { type: 'image/png' }),
+          preview: shot.dataUrl,
+          source: 'inline_base64',
+          name,
+          mimeType: 'image/png',
+          sizeBytes: Math.floor(base64.length * 3 / 4),
+        },
+      ];
+    });
+    textareaRef.current?.focus();
+  }, [images.length, setImages, t, textareaRef]);
+
+  const { startScreenshot, capturing: capturingScreenshot } = useScreenshotInsert({
+    enabled: screenshotAvailable,
+    onCaptured: handleScreenshotCaptured,
   });
 
   // Insert @references at cursor position or end of input
@@ -1567,6 +1624,40 @@ const SimpleChatInput = memo(forwardRef<SimpleChatInputHandle, SimpleChatInputPr
                 title={t('input.addContext')}
               >
                 <PlusIcon className="h-4 w-4" />
+              </button>
+
+              {/* Screenshot — sits beside the +/attachment button. Rust grabs
+                  the screen, the overlay confirms the rect, and the crop comes
+                  back through `screenshot:captured` as an image attachment.
+                  Disabled when: not desktop / tab inactive, a capture is in
+                  flight, or the image cap is already reached. Deliberately NOT
+                  tied to `configControlsLocked`: like the + button this only
+                  stages draft content, it does not change runtime config. */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowModeMenu(false);
+                  setShowModelMenu(false);
+                  setShowToolMenu(false);
+                  setShowPlusMenu(false);
+                  void startScreenshot();
+                }}
+                disabled={
+                  !screenshotAvailable
+                  || capturingScreenshot
+                  || images.length >= MAX_IMAGES
+                }
+                className="rounded-lg p-2 text-[var(--ink-muted)] transition-colors enabled:hover:bg-[var(--paper-inset)] enabled:hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
+                title={t('input.screenshot')}
+                aria-label={t('input.screenshot')}
+                aria-busy={capturingScreenshot}
+              >
+                {capturingScreenshot ? (
+                  <LoaderIcon className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CameraIcon className="h-4 w-4" />
+                )}
               </button>
               <Popover
                 open={showPlusMenu}

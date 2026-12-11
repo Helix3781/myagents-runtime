@@ -137,3 +137,6 @@ myagents_files/
 
 # Local design playgrounds (HTML prototypes, previews), review only
 /playground/
+
+# Local Tauri build overrides (skip beforeBuild / updater signing)
+/.tauri-override.json

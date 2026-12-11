@@ -174,6 +174,43 @@ if (tauriWindowLabel === 'fb-ball') {
       </FloatingThemeRuntime>
     </AppErrorBoundary>
   );
+} else if (tauriWindowLabel === 'screenshot-overlay') {
+  // Screenshot selection overlay: frameless, always-on-top, covers the whole
+  // virtual screen. Same minimal tree as fb-shield, plus FloatingI18nBootstrap
+  // because the overlay copy comes from the `chat` namespace. The inline
+  // background kills the white flash between boot and the lazy chunk (which
+  // paints the actual frame once cmd_screenshot_frame resolves).
+  setRendererLogLabel('screenshot-overlay');
+  document.documentElement.style.backgroundColor = '#000';
+  document.body.style.backgroundColor = '#000';
+  const OverlayWindow = React.lazy(() => import('./screenshot-overlay/OverlayWindow'));
+  root.render(
+    <AppErrorBoundary>
+      <BootCommitMarker />
+      <FloatingI18nBootstrap>
+        <React.Suspense
+          fallback={
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#e5e7eb',
+                font: '14px system-ui, sans-serif',
+                background: '#000',
+              }}
+            >
+              正在准备截图…
+            </div>
+          }
+        >
+          <OverlayWindow />
+        </React.Suspense>
+      </FloatingI18nBootstrap>
+    </AppErrorBoundary>
+  );
 } else {
   const App = React.lazy(async () => {
     const [module, rendererAttachment] = await Promise.all([

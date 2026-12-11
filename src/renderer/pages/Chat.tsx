@@ -170,7 +170,7 @@ import { useSessionCronRestore } from '@/hooks/useSessionCronRestore';
 import { isDebugMode } from '@/utils/debug';
 import { getChannelTypeLabel } from '@/utils/taskCenterUtils';
 import { appendCronPromptToDraft } from '@/utils/cronComposerRecovery';
-import { resolveAgentRuntimeModelCatalogIdentity, runtimeModelCatalogPath } from '@/utils/runtimeModelCatalog';
+import { resolveAgentRuntimeModelCatalogIdentity, runtimeModelCatalogPath, supportsSystemCliModelCatalog } from '@/utils/runtimeModelCatalog';
 import { resolveAntigravityModelSelection } from '../../shared/antigravityModelCatalog';
 import { launchSupportDiagnostics } from '@/utils/supportDiagnostics';
 import { createDefaultSessionGoalDraftConfig } from '@/utils/sessionGoalDraft';
@@ -1789,7 +1789,6 @@ export default function Chat({
       'claude-code': { installed: false },
       codex: { installed: false },
       workbuddy: { installed: false },
-      codebuddy: { installed: false },
     },
   );
   const menuRuntimeIdentity = sessionId
@@ -1948,13 +1947,13 @@ export default function Chat({
       ? DSH_PERMISSION_MODES
       : currentRuntime === 'claude-code'
         ? CC_PERMISSION_MODES
-        : currentRuntime === 'codex'
+        : currentRuntime === 'codex' || currentRuntime === 'workbuddy'
           ? CODEX_PERMISSION_MODES
           : undefined;
 
   // Codex models are dynamic (fetched from the CLI); CC models are static
   const [codexModels, setCodexModels] = useState<typeof CC_MODELS>([]);
-  const catalogInventoryRevision = !managedProviderRuntimeActive && (currentRuntime === 'antigravity' || currentRuntime === 'codex')
+  const catalogInventoryRevision = !managedProviderRuntimeActive && supportsSystemCliModelCatalog(currentRuntime)
     ? runtimeDetections[currentRuntime]?.revision : undefined;
   const agyCatalogSession = currentRuntime === 'antigravity' ? sessionRuntimeSessionId : null;
   const agyCatalogModel = currentRuntime === 'antigravity' ? runtimeModel : null;
@@ -1964,6 +1963,7 @@ export default function Chat({
   const [runtimeModelsRequest, setRuntimeModelsRequest] = useState(0);
   const retryRuntimeModels = useCallback(() => setRuntimeModelsRequest(request => request + 1), []);
   const [antigravityModels, setAntigravityModels] = useState<typeof CC_MODELS>([]);
+  const [workbuddyModels, setWorkbuddyModels] = useState<typeof CC_MODELS>([]);
   const [catalogAfterPrewarm, setCatalogAfterPrewarm] = useState<string | null>(null);
   const prewarmKey = sessionId && runtimeSupportsPrewarm(currentRuntime)
     && (sessionRuntime === null || sessionRuntime === currentRuntime)
@@ -1978,10 +1978,12 @@ export default function Chat({
     || (isAdopt ? !initialMessage : !hadInitialMessage.current && adoptedSessionRef.current === sessionId));
   useEffect(() => {
     if (!catalogReady) return;
-    if ((currentRuntime !== 'codex' && currentRuntime !== 'antigravity') || !isConnected) return;
+    if ((!supportsSystemCliModelCatalog(currentRuntime)) || !isConnected) return;
     setRuntimeModelsLoading(true);
     setRuntimeModelsError(false);
-    const setModels = currentRuntime === 'antigravity' ? setAntigravityModels : setCodexModels;
+    const setModels = currentRuntime === 'antigravity'
+      ? setAntigravityModels
+      : currentRuntime === 'workbuddy' ? setWorkbuddyModels : setCodexModels;
     const controller = new AbortController();
     apiGet(
       runtimeModelCatalogPath(
@@ -2084,8 +2086,10 @@ export default function Chat({
         ? managedProviderRuntimeActive
           ? []
           : codexModels
-        : undefined, [currentRuntime, managedProviderRuntimeActive, antigravityModels, codexModels]);
+        : currentRuntime === 'workbuddy' ? workbuddyModels
+        : undefined, [currentRuntime, managedProviderRuntimeActive, antigravityModels, codexModels, workbuddyModels]);
   const cliSessionSettings = currentRuntime === 'antigravity'
+    || currentRuntime === 'workbuddy'
     || (currentRuntime === 'codex' && !managedProviderRuntimeActive);
 
   // Effective model/permission based on runtime.
@@ -2095,8 +2099,7 @@ export default function Chat({
     ? coerceExternalRuntimeModelForUi(runtimeModel, currentRuntime)
     : undefined;
   const effectiveModel = inputUsesExternalRuntimeControls
-    ? (effectiveRuntimeModel ?? (currentRuntime === 'antigravity' ||
-        (currentRuntime === 'codex' && !managedProviderRuntimeActive)
+    ? (effectiveRuntimeModel ?? (!managedProviderRuntimeActive && supportsSystemCliModelCatalog(currentRuntime)
       ? undefined : runtimeModels?.find((m) => m.isDefault)?.value))
     : selectedModel;
   const runtimeProviderSelectionIncomplete =
@@ -4559,7 +4562,7 @@ export default function Chat({
     async (model?: string) => {
       if (guardCronConfigMutation()) return;
       if (runtimeModel === model) return;
-      const usesNativeEffort = currentRuntime === 'antigravity' || currentRuntime === 'codex';
+      const usesNativeEffort = currentRuntime === 'antigravity' || currentRuntime === 'codex' || currentRuntime === 'workbuddy';
       const nextEffort = usesNativeEffort
         ? reasoningEffortAfterModelChange(reasoningEffort, runtimeModels?.find(option =>
           model ? option.value === model : option.isDefault))
@@ -6924,7 +6927,7 @@ export default function Chat({
               mcpEffectiveSnapshot={mcpEffectiveSnapshot}
               onWorkspaceMcpToggle={handleWorkspaceMcpToggle}
                     onMcpRetry={
-                      !isExternalRuntime || currentRuntime === 'codex' || currentRuntime === 'antigravity'
+                      !isExternalRuntime || currentRuntime === 'codex' || currentRuntime === 'antigravity' || currentRuntime === 'workbuddy'
                         ? handleMcpRetry
                         : undefined
                     }
@@ -6975,8 +6978,8 @@ export default function Chat({
                 managedProviderRuntimeActive ? codexModels
                   : inputUsesExternalRuntimeControls ? runtimeModels : undefined
               }
-              runtimeModelsLoading={isConnected && runtimeModelsLoading && (currentRuntime === 'codex' || currentRuntime === 'antigravity')}
-              runtimeModelsError={isConnected && runtimeModelsError && (currentRuntime === 'codex' || currentRuntime === 'antigravity')}
+              runtimeModelsLoading={isConnected && runtimeModelsLoading && supportsSystemCliModelCatalog(currentRuntime)}
+              runtimeModelsError={isConnected && runtimeModelsError && supportsSystemCliModelCatalog(currentRuntime)}
               onRuntimeModelsRetry={retryRuntimeModels}
               runtimeSupportsImageInput={currentRuntime === 'antigravity' ? systemInitInfo?.supportsImageInput : undefined}
               runtimePermissionModes={runtimePermissionModes}

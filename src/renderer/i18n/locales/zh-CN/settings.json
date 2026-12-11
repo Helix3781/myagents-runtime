@@ -233,6 +233,13 @@
       "resetTitle": "恢复默认快捷键",
       "resetDefault": "重置默认"
     },
+    "screenshot": {
+      "title": "截图快捷键",
+      "description": "按下快捷键后拖动选择屏幕区域，截图会直接加入当前对话的输入框。",
+      "enableTitle": "启用快捷键",
+      "enableDescription": "关闭后该快捷键不再被注册",
+      "shortcutTitle": "当前快捷键"
+    },
     "recorder": {
       "cancelled": "已取消",
       "recordingDisplay": "请按下快捷键...（Esc 取消）",

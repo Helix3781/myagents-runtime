@@ -69,6 +69,7 @@ mod resource_signature;
 mod runtime_distribution_policy;
 pub mod runtime_launch_guard;
 pub mod search;
+pub mod screenshot;
 pub mod session_goal;
 pub mod session_metadata;
 pub mod session_tags;
@@ -902,6 +903,16 @@ pub fn run() {
             space_cloud::attachments::cmd_space_comment_issue_with_attachments,
             space_cloud::cmd_space_download_attachment,
             space_cloud::skills::cmd_space_download_skill_zip,
+            // Screenshot capture + region crop (chat camera button / global
+            // shortcut). `start` grabs the virtual screen and shows the
+            // overlay; `frame`/`crop` run inside the overlay webview.
+            screenshot::cmd_screenshot_start,
+            screenshot::cmd_screenshot_frame,
+            screenshot::cmd_screenshot_crop,
+            screenshot::cmd_screenshot_cancel,
+            // Global shortcut: second action for the screenshot overlay.
+            global_shortcut::cmd_get_screenshot_shortcut,
+            global_shortcut::cmd_set_screenshot_shortcut,
             // PRD 0.2.35 — global "always-on" wake-lock toggle
             wake_lock::cmd_set_force_wake_lock,
         ])
@@ -1407,14 +1418,10 @@ pub fn run() {
                 app_handle_for_tray.exit(0);
             });
 
-            // Open DevTools in debug builds
-            #[cfg(debug_assertions)]
-            {
-                use tauri::Manager;
-                if let Some(window) = app.get_webview_window("main") {
-                    window.open_devtools();
-                }
-            }
+            // DevTools must never auto-open: on Windows WebView2 this spawns a
+            // separate "DevTools - tauri.localhost/" window behind the app even
+            // in debug builds. No window (main/overlay/floating ball) calls
+            // `open_devtools()`; remove the former debug-only call here.
 
             // macOS: Custom menu — replace native "Close Window" (Cmd+W) with a custom
             // menu item that emits window:cmd-w to the frontend. This separates the

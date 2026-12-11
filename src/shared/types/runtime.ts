@@ -24,7 +24,7 @@ import {
  * - claude-code: Claude Code CLI (user-installed `claude`)
  * - codex: OpenAI Codex CLI (user-installed `codex`)
  */
-export type RuntimeType = 'builtin' | 'dsh' | 'claude-code' | 'codex' | 'antigravity' | 'workbuddy' | 'codebuddy';
+export type RuntimeType = 'builtin' | 'dsh' | 'claude-code' | 'codex' | 'antigravity' | 'workbuddy';
 
 /**
  * Distinguishes user-managed CLI runtimes from product-managed runtime-backed
@@ -73,7 +73,6 @@ export const VALID_RUNTIMES = [
   'codex',
   'antigravity',
   'workbuddy',
-  'codebuddy',
 ] as const satisfies readonly RuntimeType[];
 
 /**
@@ -101,12 +100,11 @@ export const RUNTIME_DISPLAY_NAMES: Record<RuntimeType, string> = {
   antigravity: 'Antigravity CLI',
   codex: 'OpenAI Codex CLI',
   workbuddy: 'WorkBuddy CLI',
-  codebuddy: 'CodeBuddy CLI',
 };
 
 /** Runtime processes that can be started before the first user turn. */
 export function runtimeSupportsPrewarm(runtime: RuntimeType): boolean {
-  return runtime === 'dsh' || runtime === 'codex' || runtime === 'antigravity' || runtime === 'workbuddy' || runtime === 'codebuddy';
+  return runtime === 'dsh' || runtime === 'codex' || runtime === 'antigravity' || runtime === 'workbuddy';
 }
 
 /**
@@ -138,9 +136,9 @@ function modelHasFamily(model: string, families: readonly string[]): boolean {
 export function modelLooksLikeRuntime(model: string, runtime: RuntimeType): boolean {
   const m = model.trim().toLowerCase();
   if (m.length === 0) return true;
-  // WorkBuddy / CodeBuddy CLI speak the Codex app-server protocol and serve the
-  // same model families, so they share the Codex model-family matcher.
-  if (runtime === 'codex' || runtime === 'workbuddy' || runtime === 'codebuddy') {
+  // WorkBuddy CLI speaks the Codex app-server protocol and serves the same
+  // model families, so it shares the Codex model-family matcher.
+  if (runtime === 'codex' || runtime === 'workbuddy') {
     if (modelHasFamily(m, ['gpt', 'o1', 'o3', 'o4', 'codex', 'chatgpt'])) return true;
     if (modelHasFamily(m, ['gemini', 'claude', 'sonnet', 'opus', 'haiku'])) return false;
     return true;
@@ -589,7 +587,6 @@ export function getRuntimePermissionModes(runtime: RuntimeType): RuntimePermissi
     case 'antigravity': return ANTIGRAVITY_PERMISSION_MODES;
     case 'codex': return CODEX_PERMISSION_MODES;
     case 'workbuddy': return CODEX_PERMISSION_MODES;
-    case 'codebuddy': return CODEX_PERMISSION_MODES;
     case 'builtin': return BUILTIN_PERMISSION_MODES;
     default: return [];
   }
@@ -603,7 +600,7 @@ export function isRuntimePermissionMode(
   const trimmed = typeof mode === 'string' ? mode.trim() : '';
   return Boolean(trimmed)
     // Historical read-only sessions and managed planning still use suggest.
-    && (((runtime === 'codex' || runtime === 'workbuddy' || runtime === 'codebuddy') && trimmed === 'suggest')
+    && (((runtime === 'codex' || runtime === 'workbuddy') && trimmed === 'suggest')
       || getRuntimePermissionModes(runtime).some(candidate => candidate.value === trimmed));
 }
 
@@ -630,7 +627,7 @@ export function permissionModeLooksLikeRuntime(mode: string, runtime: RuntimeTyp
   if (!trimmed) return true;
   // Hidden historical modes still belong to their runtime; removing a menu
   // option must not make that value an unknown, portable future extension.
-  if (trimmed === 'suggest') return runtime === 'codex' || runtime === 'workbuddy' || runtime === 'codebuddy';
+  if (trimmed === 'suggest') return runtime === 'codex' || runtime === 'workbuddy';
 
   const ownModes = new Set(getRuntimePermissionModes(runtime).map((m) => m.value));
   if (ownModes.has(trimmed)) return true;
@@ -673,7 +670,6 @@ export function getDefaultRuntimePermissionMode(runtime: RuntimeType): string {
     case 'antigravity': return 'accept-edits';
     case 'codex': return 'full-auto';
     case 'workbuddy': return 'full-auto';
-    case 'codebuddy': return 'full-auto';
     case 'builtin': return 'auto';
     default: return '';
   }
@@ -707,7 +703,6 @@ export function getMaxPermissionForRuntime(runtime: RuntimeType): string {
     case 'antigravity': return ANTIGRAVITY_FULL_ACCESS;
     case 'codex':       return 'no-restrictions';
     case 'workbuddy':   return 'no-restrictions';
-    case 'codebuddy':   return 'no-restrictions';
     default:            return 'fullAgency';
   }
 }

@@ -20,6 +20,26 @@ export type RuntimeModelCatalogIdentity = {
   source?: RuntimeSource;
 };
 
+/**
+ * Runtimes whose model list comes from the local CLI's own discovery
+ * (`GET /api/runtime/models`), as opposed to a static list or a provider.
+ *
+ * Every surface that offers a model menu has to agree with this set; the
+ * hand-written `runtime === 'codex' || runtime === 'antigravity'` checks that
+ * used to be duplicated per component silently blanked the menu for workbuddy.
+ */
+export const SYSTEM_CLI_MODEL_CATALOG_RUNTIMES = [
+  'codex', 'antigravity', 'workbuddy',
+] as const satisfies readonly RuntimeType[];
+
+export type SystemCliModelCatalogRuntime = (typeof SYSTEM_CLI_MODEL_CATALOG_RUNTIMES)[number];
+
+export function supportsSystemCliModelCatalog(
+  runtime: string | undefined,
+): runtime is SystemCliModelCatalogRuntime {
+  return !!runtime && (SYSTEM_CLI_MODEL_CATALOG_RUNTIMES as readonly string[]).includes(runtime);
+}
+
 export function runtimeModelCatalogPath(
   runtime: RuntimeType,
   source?: RuntimeSource,

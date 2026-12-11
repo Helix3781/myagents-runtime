@@ -6,7 +6,7 @@ import { useToast } from '@/components/Toast';
 import { RUNTIME_PRESENTATION } from '@/components/runtimePresentation';
 import type { RuntimeDetections } from '../../shared/types/runtime';
 
-export type SystemCli = 'claude-code' | 'antigravity' | 'codex' | 'workbuddy' | 'codebuddy';
+export type SystemCli = 'claude-code' | 'antigravity' | 'codex' | 'workbuddy';
 
 interface InstallationVersion {
   path: string;

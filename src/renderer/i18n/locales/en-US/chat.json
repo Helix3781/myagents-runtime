@@ -1,5 +1,11 @@
 {
   "retryOlderPage": "Retry loading older messages",
+  "screenshot": {
+    "overlayHint": "Drag to select · Enter to confirm · Esc to cancel",
+    "tooSmall": "Selection too small — drag again",
+    "failed": "Screenshot failed",
+    "limitReached": "Image attachment limit reached"
+  },
   "transcriptSave": {
     "warning": "Chat history cannot be saved right now. You can keep chatting; unsaved content may be lost when you close the app.",
     "recovered": "Chat history saving has resumed."
@@ -18,6 +24,7 @@
     "placeholder": "Message MyAgents, use @ for files and / for skills...",
     "companionPlaceholder": "Ask Mino or delegate a task...",
     "addScreenshot": "Add screenshot",
+    "screenshot": "Screenshot",
     "send": "Send",
     "stop": "Stop",
     "stopRetry": "Stop retry",
