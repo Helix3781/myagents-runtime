@@ -36,12 +36,17 @@ export function useRuntimeModelCatalog(runtime: CatalogRuntime | undefined, enab
         setCatalogs(previous => ({
           ...previous,
           [key]: { revision, request, status: 'error',
-            models: previous[key]?.revision === revision ? previous[key].models : EMPTY_CATALOG },
+            models: previous[key]?.models ?? EMPTY_CATALOG },
         }));
       });
     return () => controller.abort();
   }, [runtime, enabled, request, source, revision, key]);
-  const catalog = catalogs[key]?.revision === revision ? catalogs[key] : undefined;
+  // Keep the last successful models even when the detection revision has since
+  // changed (or the retry failed). Dropping them here made the Launcher's model
+  // dropdown go empty right after a restart, while Chat (which reads its own
+  // session catalog) kept working. Stale models are recoverable; an empty menu
+  // is not — the next successful request replaces them anyway.
+  const catalog = catalogs[key];
   return {
     models: catalog?.models ?? EMPTY_CATALOG,
     loading: !!runtime && enabled && catalog?.request !== request,

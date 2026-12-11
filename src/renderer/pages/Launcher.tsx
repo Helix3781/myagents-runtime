@@ -310,10 +310,10 @@ export default function Launcher({
   const runtimeExecutionUnavailable = (usesManagedCodexProvider && !getManagedCodexProviderReadiness(config).selectable) ||
     launcherRuntime === 'dsh' &&
     !isDshReadyForLaunch(runtimeDetections.dsh.readiness);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [, setModelMenuOpen] = useState(false);
   const runtimeModelCatalog = useRuntimeModelCatalog(
     !usesManagedCodexProvider && (launcherRuntime === 'codex' || launcherRuntime === 'antigravity') ? launcherRuntime : undefined,
-    modelMenuOpen, 'system-cli', runtimeDetections[launcherRuntime]?.revision,
+    true, 'system-cli', runtimeDetections[launcherRuntime]?.revision,
   );
   const launcherRuntimeModels = usesManagedCodexProvider
     ? managedCodexRuntimeModels
