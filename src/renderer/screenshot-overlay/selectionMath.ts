@@ -27,6 +27,8 @@ export interface Size {
 /** Matches the Rust command shapes (`cmd_screenshot_frame` / `_crop`). */
 export interface ScreenshotFrame extends Size {
   path: string;
+  /** Same-origin PNG data URL — required for untainted canvas annotation export. */
+  dataUrl: string;
 }
 
 export interface ScreenshotCropResult extends Size {

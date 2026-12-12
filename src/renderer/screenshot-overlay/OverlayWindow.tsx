@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type SyntheticEvent,
 } from 'react';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useTranslation } from 'react-i18next';
@@ -92,7 +92,10 @@ export default function OverlayWindow() {
   useEffect(() => {
     frameRef.current = frame;
   }, [frame]);
-  const frameSrc = frame ? convertFileSrc(frame.path) : null;
+  // Same-origin data URL (NOT convertFileSrc): the asset protocol origin is
+  // cross-origin on Windows, which taints the annotation canvas and makes
+  // toDataURL (export) throw SecurityError — editing confirm always failed.
+  const frameSrc = frame ? frame.dataUrl : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -286,7 +289,12 @@ export default function OverlayWindow() {
         });
         await closeSelf();
       } catch (error: unknown) {
-        warn('crop failed', error);
+        // Log the REAL error — a tainted canvas SecurityError used to hide
+        // behind this generic notice and cost a full diagnosis cycle.
+        warn(
+          phaseRef.current === 'editing' ? 'annotation export failed' : 'crop failed',
+          error instanceof Error ? `${error.name}: ${error.message}` : error,
+        );
         busyRef.current = false;
         setNotice('failed');
       }

@@ -79,6 +79,12 @@ pub struct ScreenshotFrame {
     pub path: String,
     pub width: u32,
     pub height: u32,
+    /// Full-frame PNG as a `data:image/png;base64,...` URL. Same-origin data
+    /// lets the annotation editor draw into a canvas WITHOUT tainting it —
+    /// `convertFileSrc` (asset.localhost) is cross-origin on Windows and made
+    /// `canvas.toDataURL` throw SecurityError on export.
+    #[serde(rename = "dataUrl")]
+    pub data_url: String,
 }
 
 /// Payload of `cmd_screenshot_crop`.
@@ -606,12 +612,11 @@ fn show_overlay_now<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     // monitor and land on the wrong screen in mixed-DPI setups.
     let _ = window.set_position(PhysicalPosition::new(vx, vy));
     let _ = window.set_size(PhysicalSize::new(vw, vh));
-    window
-        .show()
-        .map_err(|e| format!("cannot show screenshot overlay: {e}"))?;
-    let _ = window.set_focus();
+    // NOT shown here — the window stays hidden until the renderer requests
+    // `cmd_screenshot_frame` (React has committed). Showing immediately painted
+    // an empty black webview for a visible flash before the image arrived.
     ulog_info!(
-        "[screenshot] overlay shown rect=({},{}) {}x{}",
+        "[screenshot] overlay prepared rect=({},{}) {}x{}",
         vx,
         vy,
         vw,
@@ -762,7 +767,7 @@ pub async fn cmd_screenshot_start<R: Runtime>(app: AppHandle<R>) -> Result<(), S
 
 /// Overlay mount: hand the renderer the shot path plus its physical pixel size.
 #[tauri::command]
-pub fn cmd_screenshot_frame() -> Result<ScreenshotFrame, String> {
+pub fn cmd_screenshot_frame<R: Runtime>(app: AppHandle<R>) -> Result<ScreenshotFrame, String> {
     let guard = lock_shot();
     let shot = guard
         .as_ref()
@@ -776,10 +781,30 @@ pub fn cmd_screenshot_frame() -> Result<ScreenshotFrame, String> {
         shot.width,
         shot.height
     );
+
+    // The renderer only calls this after React committed — the perfect signal
+    // to reveal the overlay. Showing earlier painted an empty (black) webview
+    // for a noticeable flash before the frame image arrived.
+    if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
+        if !window.is_visible().unwrap_or(true) {
+            let _ = window.show();
+            let _ = window.set_focus();
+            ulog_info!("[screenshot] overlay revealed on frame request");
+        }
+    }
+
+    let bytes = std::fs::read(&shot.path)
+        .map_err(|e| format!("cannot read screenshot file: {e}"))?;
+    use base64::Engine as _;
+    let data_url = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    );
     Ok(ScreenshotFrame {
         path: shot.path.to_string_lossy().to_string(),
         width: shot.width,
         height: shot.height,
+        data_url,
     })
 }
 
