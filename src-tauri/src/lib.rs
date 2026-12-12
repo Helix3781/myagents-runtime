@@ -1796,8 +1796,16 @@ pub fn run() {
         })
         .on_window_event(move |window, event| {
             match event {
-                // Handle window close request (X button) - minimize to tray instead
+                // Handle window close request (X button) - minimize to tray instead.
+                // ONLY intercept the main window; helper windows (screenshot
+                // overlay, floating balls) must close natively — intercepting
+                // them left a zombie fullscreen overlay that no Esc/✕ could
+                // dismiss, and the broadcast close event made the main window
+                // frontend hide itself to tray as a side effect.
                 tauri::WindowEvent::CloseRequested { api, .. } => {
+                    if window.label() != "main" {
+                        return; // native close, no interception
+                    }
                     // Check if minimize to tray is enabled
                     // Emit event to frontend to check config and decide
                     ulog_info!("[App] Window close requested, emitting event to frontend");

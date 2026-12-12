@@ -582,20 +582,25 @@ fn overlay_geometry<R: Runtime>(app: &AppHandle<R>) -> Result<(i32, i32, u32, u3
 fn show_overlay_now<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let (vx, vy, vw, vh) = overlay_geometry(app)?;
 
-    let window = match app.get_webview_window(OVERLAY_LABEL) {
-        Some(window) => window,
-        None => WebviewWindowBuilder::new(app, OVERLAY_LABEL, WebviewUrl::default())
-            .scroll_bar_style(crate::webview_policy::scroll_bar_style())
-            .title("MyAgents Screenshot")
-            .decorations(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .always_on_top(true)
-            .shadow(false)
-            .visible(false)
-            .build()
-            .map_err(|e| format!("cannot create screenshot overlay: {e}"))?,
-    };
+    // Always start from a fresh window: a reused overlay keeps its previous
+    // React state (stale frame, stuck phase), which rendered as a frozen
+    // fullscreen surface after a second capture trigger.
+    if let Some(stale) = app.get_webview_window(OVERLAY_LABEL) {
+        ulog_info!("[screenshot] destroying stale overlay before recapture");
+        let _ = stale.destroy();
+    }
+
+    let window = WebviewWindowBuilder::new(app, OVERLAY_LABEL, WebviewUrl::default())
+        .scroll_bar_style(crate::webview_policy::scroll_bar_style())
+        .title("MyAgents Screenshot")
+        .decorations(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .shadow(false)
+        .visible(false)
+        .build()
+        .map_err(|e| format!("cannot create screenshot overlay: {e}"))?;
 
     // Physical pixels end to end: logical sizes/positions get rescaled per
     // monitor and land on the wrong screen in mixed-DPI setups.

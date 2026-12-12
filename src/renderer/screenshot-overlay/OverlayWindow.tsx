@@ -180,7 +180,8 @@ export default function OverlayWindow() {
   }, []);
 
   const cancel = useCallback((): void => {
-    if (busyRef.current) return;
+    // Esc MUST always work — even mid-confirm (busy). A stuck busyRef used to
+    // swallow Esc and left a fullscreen overlay no input could dismiss.
     busyRef.current = true;
     void (async () => {
       try {
@@ -189,7 +190,6 @@ export default function OverlayWindow() {
         // Rust may already have removed the temp file; closing matters more.
         warn('cancel command failed', error);
       } finally {
-        busyRef.current = false;
         await closeSelf();
       }
     })();
