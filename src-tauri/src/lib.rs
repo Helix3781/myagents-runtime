@@ -910,6 +910,7 @@ pub fn run() {
             screenshot::cmd_screenshot_frame,
             screenshot::cmd_screenshot_crop,
             screenshot::cmd_screenshot_cancel,
+            screenshot::cmd_screenshot_log,
             // Global shortcut: second action for the screenshot overlay.
             global_shortcut::cmd_get_screenshot_shortcut,
             global_shortcut::cmd_set_screenshot_shortcut,

@@ -793,8 +793,8 @@ pub fn cmd_screenshot_frame<R: Runtime>(app: AppHandle<R>) -> Result<ScreenshotF
         }
     }
 
-    let bytes = std::fs::read(&shot.path)
-        .map_err(|e| format!("cannot read screenshot file: {e}"))?;
+    let bytes =
+        std::fs::read(&shot.path).map_err(|e| format!("cannot read screenshot file: {e}"))?;
     use base64::Engine as _;
     let data_url = format!(
         "data:image/png;base64,{}",
@@ -937,15 +937,41 @@ fn encode_crop_png(
 }
 
 /// Abort: drop the temp file and close the overlay.
+///
+/// `closeWindow=false` only drops the temp shot — used by the annotation
+/// export path AFTER it has emitted the result: closing the overlay here
+/// mid-flight destroyed the webview before `emitTo` could run, so the main
+/// window never received the annotated image.
 #[tauri::command]
-pub fn cmd_screenshot_cancel<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    close_overlay(&app);
+pub fn cmd_screenshot_cancel<R: Runtime>(
+    app: AppHandle<R>,
+    close_window: Option<bool>,
+) -> Result<(), String> {
+    if close_window.unwrap_or(true) {
+        close_overlay(&app);
+    }
     let shot = lock_shot().take();
     if let Some(shot) = shot {
         let _ = std::fs::remove_file(&shot.path);
-        ulog_info!("[screenshot] cancelled path={}", shot.path.display());
+        ulog_info!(
+            "[screenshot] cancelled path={} (window {})",
+            shot.path.display(),
+            if close_window.unwrap_or(true) {
+                "closed"
+            } else {
+                "kept"
+            }
+        );
     } else {
         ulog_info!("[screenshot] cancelled (no active shot)");
     }
+    Ok(())
+}
+
+/// Renderer diagnostics bridge: the overlay webview's console does NOT reach
+/// the unified log, which blinded every frontend-failure investigation.
+#[tauri::command]
+pub fn cmd_screenshot_log(message: String) -> Result<(), String> {
+    ulog_info!("[screenshot-overlay] {message}");
     Ok(())
 }

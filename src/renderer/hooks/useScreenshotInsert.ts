@@ -114,9 +114,15 @@ export function useScreenshotInsert({
       (event) => {
         const payload = event.payload;
         if (!payload || typeof payload.dataUrl !== 'string' || payload.dataUrl.length === 0) {
+          console.error(
+            `[useScreenshotInsert] captured event with EMPTY/invalid payload: ${JSON.stringify(payload).slice(0, 120)}`,
+          );
           settle(true);
           return;
         }
+        console.info(
+          `[useScreenshotInsert] captured ${payload.width}x${payload.height} dataUrl ${Math.round(payload.dataUrl.length / 1024)}KB`,
+        );
         settle(false);
         callbacksRef.current.onCaptured(payload);
       },

@@ -59,6 +59,11 @@ function warn(message: string, error: unknown): void {
   console.warn(`[screenshot-overlay] ${message}:`, error);
 }
 
+/** Overlay console output does NOT reach the unified log — bridge via Rust. */
+function slog(message: string): void {
+  void invoke('cmd_screenshot_log', { message }).catch(() => undefined);
+}
+
 /**
  * Full-screen capture-and-select overlay (Snipaste / 微信截图 feel).
  *
@@ -229,10 +234,16 @@ export default function OverlayWindow() {
       .then(() => {
         if (!cancelled) {
           annotationReadyRef.current = true;
+          slog(`annotation background loaded ${frame.width}x${frame.height}`);
           syncHistory();
         }
       })
-      .catch((error: unknown) => warn('annotation background failed to load', error));
+      .catch((error: unknown) => {
+        slog(
+          `annotation background FAILED: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        warn('annotation background failed to load', error);
+      });
     return () => {
       cancelled = true;
     };
@@ -240,6 +251,9 @@ export default function OverlayWindow() {
 
   const confirm = useCallback((): void => {
     if (busyRef.current) return;
+    slog(
+      `confirm phase=${phaseRef.current} ready=${annotationReadyRef.current} hasCanvas=${Boolean(annotationRef.current)}`,
+    );
     const rect = selectionRef.current;
     if (!isUsableSelection(rect)) {
       setNotice('tooSmall');
@@ -258,14 +272,16 @@ export default function OverlayWindow() {
           // Annotations are already baked into the canvas pixels — export the
           // composited selection directly, bypassing Rust's plain crop.
           const composed = annotationRef.current.exportSelection(target);
+          if (!composed || composed.length < 100) {
+            // A silent empty export produced "captured nothing" before.
+            throw new Error('annotation export returned empty image data');
+          }
           const exportScale = frameRef.current
             ? frameScale(frameRef.current, readViewport())
             : { x: 1, y: 1 };
           dataUrl = composed;
           outWidth = Math.round(target.width * exportScale.x);
           outHeight = Math.round(target.height * exportScale.y);
-          // Frontend exported the PNG itself; tell Rust to drop its temp file.
-          await invoke('cmd_screenshot_cancel');
         } else {
           const cropped = await invoke<{ dataUrl: string; width: number; height: number }>(
             'cmd_screenshot_crop',
@@ -282,19 +298,28 @@ export default function OverlayWindow() {
           outWidth = cropped.width;
           outHeight = cropped.height;
         }
+        // Emit FIRST. Cleanup happens only after the payload is safely on its
+        // way — the previous order (cleanup invoke → emitTo) let the cleanup
+        // destroy this webview mid-flight, killing the emit entirely.
         await emitTo(TARGET_WINDOW, CAPTURED_EVENT, {
           dataUrl,
           width: outWidth,
           height: outHeight,
         });
+        // Frontend exported the PNG itself: drop Rust's temp file, keep the
+        // window alive until closeSelf below.
+        await invoke('cmd_screenshot_cancel', { closeWindow: false }).catch(() => undefined);
         await closeSelf();
       } catch (error: unknown) {
-        // Log the REAL error — a tainted canvas SecurityError used to hide
-        // behind this generic notice and cost a full diagnosis cycle.
-        warn(
-          phaseRef.current === 'editing' ? 'annotation export failed' : 'crop failed',
-          error instanceof Error ? `${error.name}: ${error.message}` : error,
+        // Log the REAL error — silent frontend failures used to be invisible
+        // because the overlay console never reached the unified log.
+        const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        slog(
+          phaseRef.current === 'editing'
+            ? `annotation export FAILED: ${detail}`
+            : `crop FAILED: ${detail}`,
         );
+        warn('confirm failed', error);
         busyRef.current = false;
         setNotice('failed');
       }
