@@ -256,10 +256,12 @@ fn truncate_process_output(bytes: &[u8]) -> String {
 /// `VirtualScreen` / `CopyFromScreen` operate on real physical pixels.
 #[cfg(target_os = "windows")]
 fn build_capture_script(path: &str, use_capture_blt: bool) -> String {
+    // NOTE: pass the bare enumerator name. `'[Type]::Name'` stays a literal
+    // string in single quotes and PowerShell cannot coerce it to the enum.
     let copy_op = if use_capture_blt {
-        "[System.Drawing.CopyPixelOperation]::CaptureBlt"
+        "CaptureBlt"
     } else {
-        "[System.Drawing.CopyPixelOperation]::SourceCopy"
+        "SourceCopy"
     };
     let mut script = String::new();
     script.push_str("$ErrorActionPreference = 'Stop'\n");
